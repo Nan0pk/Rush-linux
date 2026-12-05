@@ -13,7 +13,9 @@ jobs:
     name: New dependency advisories
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       # AUDIT (FINAL-AUDIT-REPORT.md section 3.3, 2026-07-20):
       # The previous `command: check advisories` syntax was invalid (the
       # action's `command` input expects a single subcommand, not a
@@ -28,10 +30,7 @@ jobs:
       # Schema reference:
       # https://github.com/EmbarkStudios/cargo-deny-action/blob/v2/action.yml
       #
-      # We pin to @v2 (major) rather than a SHA for now; SHA pinning is
-      # tracked as a separate supply-chain hardening task across all
-      # workflow actions.
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
         with:
           command: check
           arguments: ""
@@ -41,8 +40,10 @@ jobs:
     name: External documentation links
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: lycheeverse/lychee-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
         with:
           args: >-
             --root-dir .
