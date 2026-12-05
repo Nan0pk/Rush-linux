@@ -19,10 +19,14 @@ Run with:
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 _TOOLS_DIR = Path(__file__).resolve().parent
@@ -44,7 +48,8 @@ def _fixtures() -> list[Path]:
     """Return all fixture directories (sorted)."""
     if not _FIXTURES.exists():
         return []
-    return sorted(d for d in _FIXTURES.iterdir() if d.is_dir())
+    return sorted(d for d in _FIXTURES.iterdir()
+                  if d.is_dir() and (d / "expected.json").is_file())
 
 
 def _run_validator(bundle: Path) -> tuple[int, str, str]:
@@ -299,6 +304,31 @@ def test_every_fixture_has_expected_json():
     """Every fixture directory has an expected.json file."""
     for f in _fixtures():
         assert (f / "expected.json").exists(), f"{f.name} missing expected.json"
+
+
+def test_generated_cache_is_not_a_fixture():
+    """A py_compile cache must not change fixture counts or validator results."""
+    global _FIXTURES
+    original = _FIXTURES
+    original_validator = validator.FIXTURES_DIR
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp) / "hwtest"
+        shutil.copytree(original, root, ignore=shutil.ignore_patterns("__pycache__"))
+        (root / "__pycache__").mkdir()
+        try:
+            _FIXTURES = root
+            validator.FIXTURES_DIR = root
+            assert len(_fixtures()) == 11
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = validator.validate_fixtures()
+            assert result == 0
+            assert "11 passed" in output.getvalue()
+            assert "0 failed" in output.getvalue()
+            assert "__pycache__" not in output.getvalue()
+        finally:
+            _FIXTURES = original
+            validator.FIXTURES_DIR = original_validator
 
 
 # ─── Standalone runner ───────────────────────────────────────────────────────

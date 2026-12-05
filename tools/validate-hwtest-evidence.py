@@ -652,7 +652,8 @@ def validate_fixtures() -> int:
     print("Rush Linux — Hardware Evidence Validator (fixtures)")
     print("=" * 60)
 
-    fixtures = sorted(d for d in FIXTURES_DIR.iterdir() if d.is_dir())
+    fixtures = sorted(d for d in FIXTURES_DIR.iterdir()
+                      if d.is_dir() and (d / "expected.json").is_file())
     if not fixtures:
         print("  (no fixtures found)")
         return 0
