@@ -44,7 +44,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -549,7 +548,7 @@ class BundleValidator:
             with open(p) as f:
                 report = json.load(f)
             if "schema_version" not in report:
-                self.warn(f"privacy report missing schema_version field")
+                self.warn("privacy report missing schema_version field")
         except (OSError, json.JSONDecodeError) as e:
             self.err(f"privacy report: cannot parse: {e}")
 
@@ -677,7 +676,6 @@ def validate_fixtures() -> int:
 
         expect_pass = expected.get("expect_pass", False)
         expect_errors = expected.get("expect_errors", [])
-        description = expected.get("description", "")
 
         total += 1
         ok, errors, warnings = validate_bundle(fixture, ROOT)
@@ -694,7 +692,6 @@ def validate_fixtures() -> int:
         else:
             if not ok:
                 # Check that the expected error substrings are present.
-                error_text = " ".join(errors)
                 all_present = all(
                     any(sub in e for e in errors) for sub in expect_errors
                 )
