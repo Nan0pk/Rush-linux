@@ -37,7 +37,8 @@ Examples:
 
 ## Single Source of Truth
 
-**`VERSION` file is authoritative.** All other version references must match it.
+**`VERSION` file is authoritative for the current repository version.** References
+to the current version must match it; historical versions and examples need not.
 
 ### Crate Version Policy
 
@@ -61,19 +62,21 @@ This ensures:
 
 ### Documentation Sync
 
-These files must contain the current version:
-- `VERSION` (source of truth)
-- `ROADMAP.md` — "Current project version"
-- `release/milestones.toml` — `current_version`
-- `Cargo.toml` workspace.package.version
-- `docs/IMPLEMENTATION_STATUS.md` references
+`tools/validate-versions.py` compares `VERSION` with the workspace package
+version in `Cargo.toml`, the current project version in `ROADMAP.md`, and
+`current_version` in `release/milestones.toml`. It also checks the README's
+latest-release line and version badge when present, version literals in
+`testos/install.sh`, and workspace version inheritance for `optid` and `optctl`.
 
-The CI gate `tools/validate-versions.py` enforces this.
+Separately, `tools/validate-doc-sync.py` checks that
+`docs/IMPLEMENTATION_STATUS.md` and `ROADMAP.md` contain the current version.
+These checks do not establish that every version reference in the documentation
+is current or that a release is ready.
 
 ## Current Version
 
-`VERSION` is the source of truth for the repository version. The current value
-is `0.4.0-alpha.1`, which implements UKI, Boot, Rollback, and Updates gates.
+Read `VERSION` for the current repository version. The version pointer alone
+is not evidence that the corresponding release gates have passed.
 
 ## Package Versions
 
