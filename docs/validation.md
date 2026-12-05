@@ -19,6 +19,9 @@ The runner selects checks from the files that changed:
   changes;
 - dependency policy when Cargo dependencies or `deny.toml` change.
 
+Hardware-evidence fixture discovery includes only directories containing
+`expected.json`; generated directories such as `__pycache__` are not fixtures.
+
 Run all locally relevant checks with:
 
 ```sh
