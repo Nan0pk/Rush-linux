@@ -365,7 +365,7 @@ ownership facts used above:
 - Linux arm64 AMU documentation: <https://docs.kernel.org/arch/arm64/amu.html>
 - Linux IRQ affinity documentation: <https://docs.kernel.org/core-api/irq/irq-affinity.html>
 - Linux generic IRQ rules, including userspace-settable affinity checks: <https://docs.kernel.org/core-api/genericirq.html>
-- Linux Intel powerclamp driver: <https://docs.kernel.org/driver-api/thermal/intel_powerclamp.html>
+- Linux Intel powerclamp driver: <https://docs.kernel.org/admin-guide/thermal/intel_powerclamp.html>
 - Linux power-capping framework: <https://docs.kernel.org/power/powercap/powercap.html>
 - Linux Intel uncore frequency scaling: <https://docs.kernel.org/admin-guide/pm/intel_uncore_frequency_scaling.html>
 - Intel LPMD project: <https://github.com/intel/intel-lpmd>
