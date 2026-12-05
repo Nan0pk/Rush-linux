@@ -172,6 +172,11 @@ jobs:
           if grep -qF 'Scheduled restart job' /tmp/d0-non75.log; then
             echo 'Unexpected supervised restart after non-75 exit' >&2
             exit 1
+          else
+            case "$?" in
+              1) ;; # no matching restart event
+              *) echo 'Failed to inspect supervisor journal' >&2; exit 1 ;;
+            esac
           fi
 
           {
