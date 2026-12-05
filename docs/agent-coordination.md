@@ -16,6 +16,15 @@ Assume another worker may be active unless fresh repository evidence says otherw
 
 Absence of a ChatGPT task or ChatGPT-authored pull request is not evidence that work is free.
 
+## Inactive issues and pull requests
+
+The scheduled stale action may label inactive issues and pull requests for human
+attention, but it must not close them just because time has passed. Close work
+only when it is clearly resolved or duplicated, with a link to the resolution.
+The action's `days-before-close: -1` setting disables automatic age-based
+closure; `tools/test-stale-workflow.py` checks that setting and its overrides.
+The test does not itself inspect every other possible closing mechanism.
+
 ## Work claims
 
 A worker that is about to make a substantial repository change opens one coordination issue using the **Agent work claim** template. The claim must identify:
