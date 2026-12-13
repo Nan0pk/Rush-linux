@@ -29,6 +29,7 @@ from typing import Any, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "docs/plans/optid-package-status.toml"
+THRESHOLD_ADR = Path("docs/decisions/0026-optid-t1-thermal-sensor-and-threshold-policy.md")
 DEFAULT_STATUS_FILE = Path("/run/optid/status")
 TEMP_MIN_MILLIC = -40_000
 TEMP_MAX_MILLIC = 150_000
@@ -58,7 +59,18 @@ class CommandResult:
 
     @property
     def passed(self) -> bool:
-        return self.returncode == 0
+        if self.returncode != 0:
+            return False
+        if self.command[:2] == ["cargo", "test"] and "--exact" in self.command:
+            # Cargo also exits successfully when a stale filter selects zero tests.
+            name = self.command[self.command.index("--") - 1]
+            lines = self.stdout.splitlines()
+            return (
+                lines.count(f"test {name} ... ok") == 1
+                and any(line.startswith("test result: ok. 1 passed; 0 failed; 0 ignored;")
+                        for line in lines)
+            )
+        return True
 
 
 def utc_now() -> str:
@@ -429,6 +441,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ).passed
                 if not tracked:
                     unresolved.append("threshold decision is not tracked by git")
+                elif decision_rel != THRESHOLD_ADR or "Status: accepted" not in (
+                    safe_read(decision) or ""
+                ).splitlines():
+                    unresolved.append("threshold decision must reference accepted T1 ADR 0026")
                 else:
                     threshold = {
                         "provided": True,
@@ -449,7 +465,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = run_command(command, repo_root)
             command_results.append(result)
             if not result.passed:
-                unresolved.append("command failed: " + " ".join(command))
+                reason = "command failed" if result.returncode else "expected test pass not observed"
+                unresolved.append(reason + ": " + " ".join(command))
     write_json(
         output / "command-results.json", command_results_json(command_results, repo_root)
     )

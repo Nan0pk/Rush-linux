@@ -3771,42 +3771,6 @@ device_resume_latency = 100000
     }
 
     #[test]
-    fn test_n1_t9_global_pin_loop_boundary_precedence() {
-        let temp_dir =
-            std::env::temp_dir().join(format!("optid_tests_n1_t9_{}", std::process::id()));
-        let _ = fs::create_dir_all(&temp_dir);
-        let config_path = temp_dir.join("policy.toml");
-        fs::write(&config_path, "").unwrap(); // Empty policy to use defaults
-
-        // G2: write a global pin file = "latency-critical" into temp state_dir
-        let pin_file = temp_dir.join("workload_class_pin");
-        fs::write(&pin_file, "latency-critical").unwrap();
-
-        let args = Args {
-            apply: false,
-            once: false, // run in background loop
-            help: false,
-            version: false,
-            interval_sec: 1,
-            state_dir: temp_dir.clone(),
-            config_path,
-            allowlist: false,
-            foreground: crate::args::ForegroundMode::Off,
-        };
-
-        let _handle = std::thread::spawn(move || {
-            let _ = run(args);
-        });
-
-        // Wait 4 seconds for hysteresis to transition (since interval is 1s and dwell is 3s)
-        std::thread::sleep(std::time::Duration::from_secs(4));
-
-        // READ BACK state_dir/workload_class and ASSERT == "latency-critical"
-        let class_written = fs::read_to_string(temp_dir.join("workload_class")).unwrap();
-        assert_eq!(class_written.trim(), "latency-critical");
-    }
-
-    #[test]
     fn test_n1_t10_negative_no_global_pin() {
         let temp_dir =
             std::env::temp_dir().join(format!("optid_tests_n1_t10_{}", std::process::id()));

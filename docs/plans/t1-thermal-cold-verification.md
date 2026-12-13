@@ -19,9 +19,9 @@ Completion requires all of these distinct results:
 
 Passing simulated tests cannot substitute for item 2. Physical observations cannot substitute for item 5.
 
-## Threshold decision that must exist first
+## Accepted threshold decision
 
-The current implementation exposes these experimental values in the dedicated top-level `[thermal]` table:
+[ADR 0026](../decisions/0026-optid-t1-thermal-sensor-and-threshold-policy.md) was ratified on 15 August 2026 for observation only. The implementation exposes these settings in the dedicated top-level `[thermal]` table:
 
 - `thermal_lo_c`;
 - `thermal_hi_c`;
@@ -39,7 +39,7 @@ The completion plan also leaves zone selection and weighting open. The decision 
 - whether a skin limit is applied only to positively identified skin/chassis sensors; and
 - why the chosen values are safe as an observation contract even though T1 performs no actuation.
 
-The completion plan recommends the maximum of eligible zones for v1 and no fan writes. The research defaults remain hypotheses until that review is recorded. The collector can reference an accepted decision, but it cannot create or approve one.
+The completion plan recommends the maximum of eligible zones for v1 and no fan writes. The verifier checks the implementation against the ratified policy. The collector can reference an accepted decision, but it cannot create or approve one.
 
 ## Maintainer ruling on evidence provenance (2026-08-17)
 
@@ -96,7 +96,7 @@ bash tools/finish-work.sh --dry-run
 bash tools/checks.sh --ci --changed-base origin/main
 ```
 
-The collector below also runs these commands and every mapped T1 acceptance test individually with `--exact`; the verifier must inspect its recorded command results rather than relying on a summary sentence.
+The collector below also runs these commands and every mapped T1 acceptance test individually with `--exact`; the verifier must inspect the recorded results. Each mapped test must report one named pass. A successful Cargo exit with zero matches does not count.
 
 ## Physical-hardware collection
 
@@ -108,7 +108,7 @@ python3 tools/collect-t1-thermal-proof.py \
   --samples 10 \
   --interval-seconds 2 \
   --status-file /run/optid/status \
-  --threshold-decision docs/decisions/<accepted-threshold-decision>.md \
+  --threshold-decision docs/decisions/0026-optid-t1-thermal-sensor-and-threshold-policy.md \
   --require-completion-ready
 ```
 

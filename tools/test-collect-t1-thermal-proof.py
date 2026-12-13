@@ -191,3 +191,35 @@ def test_completion_ready_rejects_fixture_sys_root(tmp_path: Path) -> None:
     assert "completion-ready collection requires the live / sysfs root" in manifest[
         "unresolved"
     ]
+
+
+def test_exact_command_requires_the_named_test_to_pass():
+    command = collector.t1_acceptance_commands()[0]
+    name = command[-3]
+    one = "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out"
+    ok = f"test {name} ... ok"
+    for output in [
+        "",
+        "test result: ok. 0 passed; 0 failed; 0 ignored;",
+        f"test {name} ... ignored\n{one}",
+        f"test other ... ok\n{one}",
+        f"{ok}\n{ok}\n{one}",
+        f"{ok}\ntest result: ok. 2 passed; 0 failed; 0 ignored;",
+    ]:
+        assert not collector.CommandResult(command, 0, output, "").passed
+    matched = f"running 1 test\n{ok}\n{one}"
+    assert collector.CommandResult(command, 0, matched, "").passed
+    assert not collector.CommandResult(command, 1, matched, "").passed
+    assert collector.CommandResult(["cargo", "test", "--workspace"], 0, "", "").passed
+
+
+def test_unrelated_tracked_file_is_not_thermal_policy(tmp_path: Path):
+    for index, path in enumerate([_ROOT / "README.md", _ROOT / collector.THRESHOLD_ADR]):
+        output = tmp_path / str(index)
+        collector.main([
+            "--output", str(output), "--samples", "1", "--interval-seconds", "0",
+            "--sys-root", str(tmp_path), "--status-file", str(tmp_path / "absent"),
+            "--threshold-decision", str(path), "--skip-command-checks",
+        ])
+        reference = json.loads((output / "threshold-decision-reference.json").read_text())
+        assert reference["provided"] is (index == 1)
