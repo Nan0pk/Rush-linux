@@ -111,6 +111,22 @@ pub(crate) struct Entry {
     pub(crate) autosuspend_delay_ms: Option<i64>,
 }
 
+// Retain bad overrides for diagnosis and precedence. Dropping an invalid
+// entry could expose an older allow, or erase a deny on the same device.
+fn valid_delay(domain: &str, recorded: i64) -> bool {
+    use optid::lever_contract::{contract_for, EnvelopeValue, Lever};
+
+    domain == "runtime_pm"
+        && i32::try_from(recorded).is_ok_and(|delay_ms| {
+            contract_for(Lever::RuntimePm)
+                .semantic_envelope
+                .permits(EnvelopeValue::RuntimePm {
+                    control: "auto",
+                    delay_ms,
+                })
+        })
+}
+
 impl Entry {
     /// Human-readable one-line summary for `optctl explain` / `list-allow`.
     pub(crate) fn describe(&self) -> String {
@@ -311,8 +327,9 @@ impl Allowlist {
     ///   use.
     /// - `Partial` — at least one override file was present but unparseable
     ///   or structurally invalid. The seeded baseline + the parseable
-    ///   overrides are in effect; the malformed override was skipped with a
-    ///   stderr warning. Dynamic writes are disabled because the operator's
+    ///   overrides are in effect. Invalid delays are retained for diagnosis
+    ///   and denied by the entry gate. Other malformed overrides are skipped
+    ///   with a warning. Dynamic writes are disabled because the operator's
     ///   intent is ambiguous.
     /// - `Invalid` — never returned today (a fully-invalid allowlist would
     ///   require the seeded baseline itself to be unparseable, which is a
@@ -400,6 +417,15 @@ impl Allowlist {
                         continue;
                     }
                 };
+                if let Some(delay) = oe.autosuspend_delay_ms {
+                    if !valid_delay(&oe.domain, delay) {
+                        eprintln!(
+                            "optid: invalid autosuspend_delay_ms={delay} for domain {:?} in {source}: requires runtime_pm and a delay within its lever contract",
+                            oe.domain
+                        );
+                        saw_partial = true;
+                    }
+                }
                 self.entries.insert(
                     (oe.domain.clone(), oe.hwid.clone()),
                     Entry {
@@ -466,6 +492,15 @@ impl Allowlist {
                     reason: "entry_unverified: candidate hardware may be observed but not actuated"
                         .to_string(),
                 },
+                EntryAction::Allow
+                    if entry
+                        .autosuspend_delay_ms
+                        .is_some_and(|delay| !valid_delay(domain, delay)) =>
+                {
+                    Verdict::Deny {
+                        reason: "invalid_autosuspend_delay_ms".to_string(),
+                    }
+                }
                 EntryAction::Allow => match entry.max_state {
                     Some(max) if requested_state > max => Verdict::Deny {
                         reason: format!(
@@ -719,6 +754,50 @@ mod tests {
             "entry_unverified: candidate hardware may be observed but not actuated"
         );
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn override_delay_validation_preserves_precedence_and_blocks_bad_values() {
+        let base = std::env::temp_dir().join(format!("optid_al_bounds_{}", std::process::id()));
+        fs::create_dir_all(&base).unwrap();
+        for (domain, delay, valid) in [
+            ("runtime_pm", 0_i64, true),
+            ("runtime_pm", 3_600_000, true),
+            ("runtime_pm", -1, false),
+            ("runtime_pm", 3_600_001, false),
+            ("runtime_pm", i64::MAX, false),
+            ("nvme_apst", 500, false),
+        ] {
+            let key = format!("[[entry]]\ndomain='{domain}'\nhwid='sample'\nverified=true\n");
+            fs::write(base.join("10-base.toml"), &key).unwrap();
+            fs::write(
+                base.join("90-admin.toml"),
+                format!("{key}autosuspend_delay_ms={delay}\n"),
+            )
+            .unwrap();
+            let (al, state) = Allowlist::load_with_state(&RealKernel::new(), &[&base]);
+            assert_eq!(state.permits_dynamic_writes(), valid, "{domain} {delay}");
+            assert_eq!(al.check(domain, "sample", 0).deny_reason().is_none(), valid);
+            assert_eq!(
+                al.lookup(domain, "sample").unwrap().autosuspend_delay_ms,
+                Some(delay)
+            );
+            if !valid {
+                assert_eq!(state, LoadState::Partial);
+            }
+        }
+        fs::write(
+            base.join("90-admin.toml"),
+            "[[entry]]\ndomain='nvme_apst'\nhwid='sample'\naction='deny'\nautosuspend_delay_ms=5\n",
+        )
+        .unwrap();
+        let (al, state) = Allowlist::load_with_state(&RealKernel::new(), &[&base]);
+        assert_eq!(state, LoadState::Partial);
+        assert_eq!(
+            al.lookup("nvme_apst", "sample").unwrap().action,
+            EntryAction::Deny
+        );
+        fs::remove_dir_all(base).unwrap();
     }
 
     /// D1: an override's `autosuspend_delay_ms` is carried through to the
