@@ -5,7 +5,8 @@ Validate evidence integrity (Dragnet gate).
 Enforces the project's Evidence Rule mechanically: a milestone exit criterion
 may be marked `verified = true` in release/milestones.toml ONLY when it carries
 a `transcript = "<path>"` that points to a committed, non-empty file under
-release/evidence/.
+release/evidence/. Completed milestones require one verified record per exit
+criterion, except the first two alphas without criterion records.
 
 Also scans release/milestones.toml and release/evidence/**/*.md for any
 `release/evidence/...` path mention that does not resolve on disk (closes the
@@ -48,34 +49,68 @@ def load_milestones() -> dict:
         return tomllib.load(f)
 
 
+# These two releases predate criterion records. Never exempt supplied records.
+LEGACY_VERSIONS = {"0.1.0-alpha.1", "0.2.0-alpha.1"}
+
+
 def check_verified_have_transcripts(data: dict) -> list[str]:
-    """Every `verified = true` criterion needs a resolving, non-empty transcript.
-    Any `transcript` field present (even on unverified rows) must also resolve."""
+    """Require full coverage on completion and validate every supplied transcript."""
     errors: list[str] = []
+    # Check the Git index so new evidence can be staged and checked before committing.
+    files = subprocess.run(
+        ["git", "ls-files", "-z", "--", str(EVIDENCE_DIR)], capture_output=True, text=True
+    )
+    if files.returncode:
+        return ["Cannot check tracked evidence files. Run from the repository root."]
+    tracked = set(files.stdout.split("\0"))
     for ms in data.get("milestone", []):
         ver = ms.get("version", "<unknown>")
-        for c in ms.get("criteria_status", []):
-            crit = c.get("criterion", "<unnamed>")
+        rows = ms.get("criteria_status", [])
+        goals = ms.get("exit_criteria", [])
+        complete = ms.get("status") == "complete"
+        if complete and ver in LEGACY_VERSIONS and "criteria_status" not in ms:
+            continue
+        if not isinstance(goals, list) or not all(isinstance(g, str) and g.strip() for g in goals):
+            errors.append(f"{ver}: invalid exit criteria")
+            continue
+        if len(set(goals)) != len(goals) or (complete and not goals):
+            errors.append(f"{ver}: completed milestones need distinct, nonempty exit criteria")
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            errors.append(f"{ver}: expected an array of verification records")
+            continue
+        seen = set()
+        for c in rows:
+            crit = c.get("criterion")
+            label = f"{ver}: criterion {crit!r}"
+            if crit not in goals or crit in seen:
+                errors.append(f"{label} is unknown or duplicated")
+                continue
+            seen.add(crit)
             verified = c.get("verified", False)
-            transcript = c.get("transcript")
-
-            if verified and not transcript:
+            transcript = c.get("transcript", "")
+            if not isinstance(verified, bool) or (complete and not verified):
+                errors.append(f"{label} requires a boolean verification, true for completion")
+            if transcript == "" and not verified:
+                continue
+            if not isinstance(transcript, str) or not transcript:
+                errors.append(f"{label} needs a transcript path")
+                continue
+            path = Path(transcript)
+            if (
+                transcript not in tracked
+                or EVIDENCE_DIR not in path.parents
+                or ".." in path.parts
+                or any(p.is_symlink() for p in (path, *path.parents))
+                or not path.is_file()
+                or not path.stat().st_size
+            ):
                 errors.append(
-                    f"{ver}: criterion {crit!r} is verified = true but has no "
-                    f"`transcript = \"<path>\"` field"
+                    f"{label} transcript {transcript!r} must be a tracked, nonempty regular "
+                    f"file under {EVIDENCE_DIR}/ without symlinks"
                 )
-            if transcript:
-                p = Path(transcript)
-                if not p.exists():
-                    errors.append(
-                        f"{ver}: criterion {crit!r} transcript {transcript!r} "
-                        f"does not exist"
-                    )
-                elif p.is_file() and p.stat().st_size == 0:
-                    errors.append(
-                        f"{ver}: criterion {crit!r} transcript {transcript!r} "
-                        f"is empty"
-                    )
+        if complete:
+            for missing in sorted(set(goals) - seen):
+                errors.append(f"{ver}: missing verification record for {missing!r}")
     return errors
 
 
@@ -145,7 +180,7 @@ def check_hwtest_evidence_bundles() -> list[str]:
                 for line in r.stdout.splitlines() + r.stderr.splitlines():
                     if line.strip().startswith("error:"):
                         errors.append(f"{rel}: {line.strip()}")
-                if not any("error:" in l for l in r.stdout.splitlines() + r.stderr.splitlines()):
+                if not any("error:" in line for line in r.stdout.splitlines() + r.stderr.splitlines()):
                     errors.append(f"{rel}: hardware evidence validation failed (see validator output)")
         except (OSError, subprocess.TimeoutExpired) as e:
             errors.append(f"{rel}: could not run hardware validator: {e}")
@@ -232,7 +267,7 @@ def main() -> None:
     # Transcript-reuse check: warn, do not fail. Reuse is legitimate when
     # a single boot verifies several criteria; the warning flags *unacknowledged*
     # reuse so a future contributor either adds a note or splits the transcript.
-    reuse_warnings = check_transcript_reuse(data)
+    reuse_warnings = [] if errors else check_transcript_reuse(data)
     if reuse_warnings:
         print("\n\u2500\u2500 Check: transcript reuse (advisory) \u2500\u2500")
         for w in reuse_warnings:

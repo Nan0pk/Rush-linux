@@ -84,6 +84,18 @@ win, complete milestone, or release.
 Hardware and release proof is kept in `release/evidence/` and follows the
 independent-verification rules in `docs/agent-protocol.md`.
 
+## Milestone evidence
+
+Before marking a milestone complete, give each distinct exit criterion one
+matching `criteria_status` record with `verified = true`. Stage every cited
+transcript under `release/evidence/` and run `python3 tools/validate-evidence.py`.
+The check requires nonempty regular files and rejects symlinks. Several
+criteria may cite the same recording when it demonstrates each outcome.
+Independent review still determines whether the recording proves the claim.
+
+Only `0.1.0-alpha.1` and `0.2.0-alpha.1` predate these records and may omit
+the entire table. Planned or in-progress work can retain pending criteria.
+
 ## Hardware validation
 
 LiveDev records CPU counts as `unknown` when Linux CPU topology is missing,
