@@ -64,6 +64,16 @@ $ErrorActionPreference = "Stop"
 function Write-Info  { param([string]$msg) Write-Host ">> $msg" -ForegroundColor White }
 function Write-OK    { param([string]$msg) Write-Host "[OK] $msg" -ForegroundColor Green }
 function Write-Warn  { param([string]$msg) Write-Host "[!]  $msg" -ForegroundColor Yellow }
+# These launchers can run standalone without Get-FileHash in the host.
+function Get-RushSha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function Write-Err   { param([string]$msg) Write-Host "[X]  $msg" -ForegroundColor Red; exit 1 }
 
 # --- Start transcript for full install logging --------------------
@@ -273,7 +283,7 @@ try {
             if ($Line -match '^\s*([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($FileName) + '\s*$') {
                 $ExpectedHash = $Matches[1].ToLower()
                 Write-Info "Verifying SHA256 for $FileName ..."
-                $ActualHash = (Get-FileHash -Path $FilePath -Algorithm SHA256).Hash.ToLower()
+                $ActualHash = (Get-RushSha256 $FilePath)
                 if ($ActualHash -eq $ExpectedHash) {
                     Write-OK "SHA256 OK for $FileName"
                     return $true
@@ -390,7 +400,7 @@ try {
             foreach ($Line in ($SumsContent -split "`n")) {
                 if ($Line -match '^\s*([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($ImageAsset.name) + '\s*$') {
                     $ExpectedHash = $Matches[1].ToLower()
-                    $ActualHash   = (Get-FileHash -Path $ZstCachePath -Algorithm SHA256).Hash.ToLower()
+                    $ActualHash   = (Get-RushSha256 $ZstCachePath)
                     if ($ActualHash -eq $ExpectedHash) { $zstHashOk = $true }
                     break
                 }
@@ -595,7 +605,8 @@ try {
     Write-Host ""
 
     if (-not $Force) {
-        $Confirm = Read-Host "Is this your USB stick? Type 'yes' to confirm (anything else aborts)"
+        Write-Host "Is this your USB stick? Type 'yes' to erase it, or press Enter to abort."
+        $Confirm = Read-Host "Confirm"
         if ($Confirm -ne 'yes') {
             Write-Err "Confirmation was not 'yes'. Aborting."
         }
@@ -628,7 +639,7 @@ try {
             try { Update-HostStorageCache -ErrorAction SilentlyContinue } catch {}
             Start-Sleep -Seconds 1
         } catch {
-            Write-Err "Could not clear disk $DiskNum automatically. The error was: $($_.Exception.Message). Try closing any Explorer windows showing the USB, then re-run. As a last resort: open 'diskpart' as admin, run 'select disk $DiskNum' then 'clean', then re-run this script."
+            Write-Err "Could not clear disk $DiskNum. Stop and recheck the target before retrying. $($_.Exception.Message)"
         }
     }
 
@@ -676,7 +687,7 @@ try {
                 Start-Sleep -Seconds 1
                 continue
             }
-            Write-Err "Failed to open $Device after $MaxAttempts attempts (Win32 error $ErrCode). Try: 1) Close all Explorer/Disk Management windows. 2) Run 'diskpart' as admin, 'select disk $DiskNum', 'clean'. 3) Re-run this script."
+            Write-Err "Failed to open $Device (Win32 error $ErrCode). Stop and recheck the target before retrying."
         }
 
         try {

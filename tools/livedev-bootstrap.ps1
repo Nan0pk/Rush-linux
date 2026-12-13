@@ -378,6 +378,16 @@ function Install-RunIntentOnUsb {
 }
 
 # --- AUTO MODE ---------------------------------------------------
+# These launchers can run standalone without Get-FileHash in the host.
+function Get-RushSha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function Do-Auto {
     Write-Info "=== Rush LiveDev - one-command USB workflow (-Auto) ==="
     Ensure-Repo
@@ -459,7 +469,7 @@ function Do-Auto {
         }
         $planPath = Join-Path $persistentRunDir "plan.json"
         if (Test-Path $planPath) {
-            if ((Get-FileHash $planPath -Algorithm SHA256).Hash -ne (Get-FileHash $generatedPlan -Algorithm SHA256).Hash) {
+            if ((Get-RushSha256 $planPath) -ne (Get-RushSha256 $generatedPlan)) {
                 Write-Err "Existing persistent plan differs from the newly generated plan. Start a fresh run."
             }
         } else {
@@ -630,7 +640,7 @@ function Do-Resume {
     if (-not (Test-Path $usbPlan -PathType Leaf) -or (Test-ReparsePoint $usbPlan)) {
         Write-Err "Collected evidence has no regular plan.json."
     }
-    if ((Get-FileHash $usbPlan -Algorithm SHA256).Hash -ne (Get-FileHash $cp.plan_path -Algorithm SHA256).Hash) {
+    if ((Get-RushSha256 $usbPlan) -ne (Get-RushSha256 $cp.plan_path)) {
         Write-Err "USB plan does not match the persistent pre-reboot plan."
     }
     if ($cp.inventory_path) {
@@ -778,3 +788,4 @@ if ($Smart) {
 } else {
     Do-Auto
 }
+exit 0

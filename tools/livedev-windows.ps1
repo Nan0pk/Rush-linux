@@ -125,8 +125,10 @@ function Start-WindowsTest([string]$Action) {
     $bootstrap = Join-Path $PSScriptRoot 'livedev-bootstrap.ps1'
     if ($Action -eq 'Results') {
         & $bootstrap -Resume -LocalZip
+        if ($LASTEXITCODE -ne 0) { throw "Results collection failed." }
     } elseif ($Action -eq 'Prepare') {
         & $bootstrap -Auto -Device ("\\.\PhysicalDrive{0}" -f $disk.Number)
+        if ($LASTEXITCODE -ne 0) { throw "USB preparation did not complete." }
     }
 }
 

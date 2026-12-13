@@ -379,6 +379,9 @@ foreach ($case in 'multiple','system','unknown') {
 def test_windows_rechecks_target_and_exports_only_after_validation():
     installer = (ROOT / "testos/install.ps1").read_text()
     start = installer.index("Confirmation was not 'yes'")
+    assert installer.index("Type 'yes' to erase") < installer.index("$Confirm = Read-Host") < start
+    assert "diskpart" not in installer.lower()
+    assert "skipping download and decompression" not in installer
     clear = installer.index("Clear-Disk -Number")
     assert start < installer.index("Assert-TargetDisk", start) < clear
     assert clear < installer.index("Assert-TargetDisk", clear) < installer.index("[System.IO.FileStream]::new(", clear)
@@ -393,7 +396,7 @@ def test_local_zip_never_submits_or_exports_failed_validation(tmp_path):
 
     _run_kit(tmp_path, r"""
 $src = Get-Content -Raw ./tools/livedev-bootstrap.ps1
-$body = $src.Substring($src.IndexOf('function Do-Resume'))
+$body = $src.Substring($src.IndexOf('function Get-RushSha256'))
 . ([scriptblock]::Create($body.Substring(0, $body.IndexOf('# --- USB result detection'))))
 function Ensure-Repo {}
 function Write-Info {}
@@ -409,6 +412,7 @@ function Invoke-Python {
 }
 $plan = Join-Path $env:LOCALAPPDATA 'plan.json'
 Set-Content -Path $plan -Value '{}'
+if ((Get-RushSha256 $plan) -notmatch '^[0-9a-f]{64}$') { throw 'invalid digest' }
 $LocalZip = $true
 $status = 1
 try { Do-Resume; throw 'accepted invalid evidence' } catch {
