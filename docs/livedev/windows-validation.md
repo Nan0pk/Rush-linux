@@ -31,6 +31,13 @@ restrictions. No installation, account or USB is needed for option 1.
    printing the local ZIP path. Review contents privately before sharing.
    No GitHub submission is requested. Preserve the USB on failure.
 
-Options 3 and 4 use fresh checkouts under %LOCALAPPDATA%\Rush\kit-*.
+5. **Recover on a fresh PC** uses one trusted testOS USB and a new checkout.
+   No previous host profile is needed. See [portable testing](portable.md).
+   Use option 4 when the original checkpoint is available.
+
+6. **Preview** uses Git and Python 3.11+ to list unresolved hardware tests
+   alongside a local inventory and baseline plan. No elevation is needed.
+
+Options 3 through 6 use fresh checkouts under %LOCALAPPDATA%\Rush\kit-*.
 After successful collection these checkout folders can be removed. Keep the
 livedev-runs folder containing the checkpoint data and results.

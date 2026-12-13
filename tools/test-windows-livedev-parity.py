@@ -425,3 +425,103 @@ Do-Resume
     archive, = tmp_path.glob("Rush-Results-*.zip")
     with zipfile.ZipFile(archive) as zf:
         assert zf.namelist() == ["plan.json"]
+
+
+def test_portable_recovery_from_empty_host(tmp_path, monkeypatch):
+    import zipfile
+
+    fixture = _load("portable_fixture", TOOLS / "test-testos-real-path-validation.py")
+    kit = _load("portable", TOOLS / "livedev-portable.py")
+    usb = tmp_path / "returned USB"
+    run = fixture.make_valid_run_dir(usb / "testos-results")
+    for name in kit.CONTRACT:
+        shutil.copyfile(run / name, usb / name)
+    home = tmp_path / "fresh"
+    home.mkdir()
+    for key in ("LOCALAPPDATA", "XDG_DATA_HOME", "HOME", "USERPROFILE"):
+        monkeypatch.setenv(key, str(home))
+    digest = hashlib.sha256((usb / "run-intent.json").read_bytes()).hexdigest()
+    out = home / "output"
+    result = kit.recover(usb, out, expect=digest)
+    with zipfile.ZipFile(result) as archive:
+        assert sorted(archive.namelist()) == sorted(p.name for p in run.iterdir())
+        assert archive.read("plan.json") == (usb / "plan.json").read_bytes()
+    assert not list(home.rglob("*checkpoint*"))
+    failure = home / "blocked"
+    with pytest.raises(ValueError, match="digest"):
+        kit.recover(usb, failure, expect="0" * 64)
+    with pytest.raises(ValueError, match="outside"):
+        kit.recover(usb, usb / "output")
+    with pytest.raises(ValueError, match="Unsafe"):
+        kit.recover(usb, failure, "../test-run")
+    other = run.with_name("other")
+    shutil.copytree(run, other)
+    with pytest.raises(ValueError, match="Multiple"):
+        kit.recover(usb, failure)
+    (other / "run-intent.json").write_bytes(b"{}")
+    (run / "hardware-inventory.json").write_bytes(b"{}")
+    with pytest.raises(ValueError, match="Unexpected"):
+        kit.recover(usb, failure)
+    (run / "hardware-inventory.json").unlink()
+    (run / "bench-a.json").write_bytes(b"{}")
+    with pytest.raises(subprocess.CalledProcessError):
+        kit.recover(usb, failure)
+    (usb / "plan.json").write_bytes(b"{}")
+    with pytest.raises(ValueError, match="plan.json"):
+        kit.recover(usb, failure)
+    assert not failure.exists()
+
+
+def test_portable_hidden_partition_cleanup_and_exit(tmp_path):
+    _run_kit(tmp_path, r"""
+$src = Get-Content -Raw ./tools/livedev-bootstrap.ps1
+$body = $src.Substring($src.IndexOf('function Recover-Portable'))
+. ([scriptblock]::Create($body.Substring(0, $body.IndexOf('# --- Dispatch'))))
+function Ensure-Repo {}
+function Get-Disk { @{Number=2;BusType='USB';IsSystem=$false;IsBoot=$false} }
+function Get-Partition { @{PartitionNumber=1;GptType='{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'} }
+function Add-PartitionAccessPath { $script:mounted = $true }
+function Remove-PartitionAccessPath { $script:mounted = $false }
+function Read-Host { return '' }
+function Invoke-Python {
+    if (!$script:mounted -or $args[1] -ne '--recover') { throw 'wrong dispatch' }
+    $global:LASTEXITCODE = $status
+}
+$env:TEMP = $env:LOCALAPPDATA
+$status = 1
+try { Recover-Portable; throw 'ignored failure' } catch {
+    if ($_.Exception.Message -notlike 'No verified export*') { throw }
+}
+if ($script:mounted) { throw 'mount leaked' }
+$status = 0
+Recover-Portable
+if ($script:mounted) { throw 'mount leaked' }
+""")
+
+
+def test_baseline_preview_reports_unresolved_milestones_separately(tmp_path):
+    release = tmp_path / "release"
+    release.mkdir()
+    (tmp_path / "VERSION").write_text("0.7.0")
+    (release / "milestones.toml").write_text("""
+[[milestone]]
+version = "test"
+[[milestone.criteria_status]]
+criterion = "battery performance"
+verified = false
+note = "hardware gate"
+[[milestone.criteria_status]]
+criterion = "already passed"
+verified = true
+note = "hardware gate"
+""")
+    plan, pending = tmp_path / "plan.json", tmp_path / "pending.json"
+    subprocess.run([
+        sys.executable, str(TOOLS / "rush-autopilot"), "plan", "--repo", str(tmp_path),
+        "--fake-sys", str(tmp_path), "--dry-run", "--baseline-only", "--output", str(plan),
+        "--pending-hardware", str(pending),
+    ], check=True, cwd=ROOT)
+    assert json.loads(plan.read_bytes())["open_criteria"] == []
+    assert json.loads(pending.read_bytes()) == [
+        {"milestone": "test", "criterion": "battery performance", "requires_slot": "laptop"}
+    ]

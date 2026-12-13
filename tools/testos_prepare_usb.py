@@ -47,7 +47,6 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
 
 _TOOLS_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _TOOLS_DIR.parent
@@ -296,7 +295,8 @@ def run_prepare(
     print(f"   testos_image_commit: {intent['testos_image_commit'][:12]}...")
     print(f"   plan_sha256:         {intent['plan_sha256'][:20]}...")
     print(f"   catalog_sha256:      {intent['benchmark_catalog_sha256'][:20]}...")
-    print(f"   intent_sha256:       {intent_sha[:20]}...")
+    print(f"   intent_sha256:       {intent_sha}")
+    print("   Keep the full intent SHA-256 separately for optional fresh-PC verification.")
     print(f"   dry_run:             {intent['dry_run']}")
 
     # Step 2: Install to USB or source directory.

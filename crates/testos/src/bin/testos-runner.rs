@@ -336,7 +336,8 @@ fn main() {
 
         let started = Instant::now();
         let started_iso = iso_utc_now();
-        let (status, value, unit, stdout, stderr, exit_code) = run_benchmark(bench, &results_dir);
+        let (status, value, unit, stdout, stderr, exit_code) =
+            run_benchmark(bench, Path::new("/run/testos"));
         let elapsed = started.elapsed().as_secs_f64();
         let finished_iso = iso_utc_now();
 
@@ -698,7 +699,7 @@ fn show_menu(palette: &testos_tui::Palette, list: &BenchList) -> Result<Vec<Benc
 /// Run a single benchmark and return (status, value, unit, stdout, stderr, exit_code).
 fn run_benchmark(
     bench: &Bench,
-    results_dir: &Path,
+    scratch_dir: &Path,
 ) -> (
     String,
     Option<f64>,
@@ -707,9 +708,21 @@ fn run_benchmark(
     String,
     Option<i32>,
 ) {
-    // For ShellJson we pass the result file path via env.
-    let result_file = results_dir.join(format!("{}.out.json", bench.id));
-    let _ = std::fs::remove_file(&result_file);
+    // ShellJson writes an intermediate value, not a schema-valid result.
+    // Keep it off the ESP, where every JSON file is hashed as evidence.
+    let result_file = scratch_dir.join(format!("bench-{}.out.json", std::process::id()));
+    if let Err(e) = std::fs::remove_file(&result_file) {
+        if e.kind() != io::ErrorKind::NotFound {
+            return (
+                "fail".into(),
+                None,
+                None,
+                String::new(),
+                e.to_string(),
+                None,
+            );
+        }
+    }
 
     let mut cmd = Command::new("bash");
     cmd.arg("-c").arg(&bench.command);
@@ -734,8 +747,9 @@ fn run_benchmark(
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     let exit_code = output.status.code();
 
-    if !output.status.success() && exit_code.is_none() {
-        // Killed by signal.
+    if !output.status.success() && (exit_code.is_none() || bench.kind == BenchKind::ShellJson) {
+        // A failed command cannot produce a passing JSON result.
+        let _ = std::fs::remove_file(&result_file);
         return ("fail".to_string(), None, None, stdout, stderr, exit_code);
     }
 
@@ -780,7 +794,9 @@ fn run_benchmark(
         }
         BenchKind::ShellJson => {
             // Read the result file the command was supposed to write.
-            let text = match std::fs::read_to_string(&result_file) {
+            let raw = std::fs::read_to_string(&result_file);
+            let _ = std::fs::remove_file(&result_file);
+            let text = match raw {
                 Ok(t) => t,
                 Err(_) => return ("fail".to_string(), None, None, stdout, stderr, exit_code),
             };
@@ -1059,3 +1075,33 @@ fn fail_safe_impl(
 // Unused imports kept out of the binary - removed to avoid trait-call errors.
 // (The runner doesn't currently use BufRead::read_line as a method reference;
 // we just call .read_line() on stdin directly elsewhere.)
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shell_json_consumes_intermediate_and_rejects_failed_commands() {
+        let dir = std::env::temp_dir().join(format!("rush-json-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let mut bench = Bench {
+            id: "example".into(),
+            name: "Example".into(),
+            scenario: "example".into(),
+            kind: BenchKind::ShellJson,
+            command: r#"echo '{"value":7,"unit":"ms"}' > "$TESTOS_RESULT_FILE""#.into(),
+            estimated_seconds: 1,
+            requires_battery: false,
+            notes: None,
+            significance: None,
+            unit: None,
+        };
+        let (status, value, ..) = run_benchmark(&bench, &dir);
+        assert_eq!(status, "pass");
+        assert_eq!(value, Some(7.0));
+        assert!(compute_result_hashes(&dir).is_empty());
+        bench.command.push_str("; exit 1");
+        assert_eq!(run_benchmark(&bench, &dir).0, "fail");
+        std::fs::remove_dir(dir).unwrap();
+    }
+}

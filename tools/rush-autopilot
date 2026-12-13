@@ -227,6 +227,20 @@ def detect_hardware(sys_root: Path | None = None) -> HardwareState:
 
     hw = HardwareState()
 
+    if sys_root is None and sys.platform == "win32":
+        # Windows has no sysfs. Unknown power status must remain ambiguous.
+        try:
+            status = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                 "$ErrorActionPreference='Stop'; @(Get-CimInstance Win32_Battery).Count"],
+                text=True, capture_output=True, check=True, timeout=15,
+            )
+            hw.battery_present = int(status.stdout.strip()) > 0
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        hw.kernel = platform.release()
+        return hw
+
     # Battery detection.
     for bat_name in ("BAT0", "BAT1", "BATT"):
         bat_dir = sys_base / "class" / "power_supply" / bat_name
@@ -772,6 +786,16 @@ def cmd_plan(args: argparse.Namespace) -> int:
             print(f"  ✗ {v}", file=sys.stderr)
         return 1
 
+    # Keep unresolved hardware gates separate from the baseline-only plan.
+    if args.pending_hardware:
+        gates = [
+            {"milestone": c.milestone, "criterion": c.criterion,
+             "requires_slot": c.requires_slot or "both"}
+            for c in find_open_hardware_criteria(milestones)
+        ]
+        with Path(args.pending_hardware).open("x", encoding="utf-8") as report:
+            json.dump(gates, report, indent=2)
+
     # Output the plan.
     plan_dict = plan.to_dict()
     output_text = json.dumps(plan_dict, indent=2, sort_keys=True)
@@ -788,7 +812,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if plan.ambiguities:
         print("\nrush-autopilot: ambiguities detected:", file=sys.stderr)
         for a in plan.ambiguities:
-            print(f"  ⚠ {a}", file=sys.stderr)
+            print(f"  [!] {a}", file=sys.stderr)
 
     return 0
 
@@ -1002,6 +1026,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="Path to a fake sysfs/proc root for testing (e.g. /tmp/fake-sys).")
     p_plan.add_argument("--baseline-only", action="store_true", default=False,
                         help="Generate a privacy-safe testOS plan with no optid actuation.")
+    p_plan.add_argument("--pending-hardware", help="Write unresolved hardware gates separately.")
     p_plan.set_defaults(func=cmd_plan)
 
     # ── run subcommand ──

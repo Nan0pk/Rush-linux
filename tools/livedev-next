@@ -486,7 +486,9 @@ def cmd_plan(baseline_only: bool = False, dry_run: bool = True) -> int:
     print()
 
     plan_path = str(Path(tempfile.gettempdir()) / "rush-livedev-plan.json")
-    cmd = [PYTHON, "tools/rush-autopilot", "plan", "--slot", "laptop", "--output", plan_path]
+    cmd = [PYTHON, "tools/rush-autopilot", "plan", "--output", plan_path]
+    if not baseline_only:
+        cmd.extend(["--slot", "laptop"])
     if dry_run:
         cmd.append("--dry-run")
     else:
