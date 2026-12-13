@@ -30,6 +30,7 @@ param(
     [switch]$Submit,
     [switch]$LocalZip,
     [switch]$Portable,
+    [switch]$Preview,
     [string]$Device,
     [switch]$Help
 )
@@ -128,6 +129,7 @@ Flags:
   -SkipMock        Skip the mock verification step (used with -Auto).
   -Submit          Used with -Resume: open a real evidence PR for maintainer review.
                     No auto-merge. Requires GH_TOKEN env var.
+  -Preview         Inventory and baseline planning only. No USB preparation.
   -Portable        Recover one trusted USB locally without a host checkpoint.
   -LocalZip        With -Resume, export validated results locally without submission.
   -Device <path>   Optional USB device path (e.g. \\.\PhysicalDrive1).
@@ -152,10 +154,13 @@ if ($LocalZip -and (!$Resume -or $Submit -or $Smart -or $Auto -or $DryRun)) {
     Write-Err "Use -LocalZip only with -Resume and without submission."
 }
 
+if ($Preview -and ($Portable -or $Resume -or $Submit -or $Auto -or $Smart -or $DryRun -or $Device)) {
+    Write-Err "Use -Preview alone."
+}
 if ($Portable -and ($Resume -or $Submit -or $Auto -or $Smart -or $DryRun -or $Device)) {
     Write-Err "Use -Portable alone for local recovery."
 }
-if (-not $Portable -and -not $Auto -and -not $Resume -and -not $Smart) {
+if (-not $Preview -and -not $Portable -and -not $Auto -and -not $Resume -and -not $Smart) {
     # Default to Smart mode when no mode flag given.
     $Smart = $true
 }
@@ -823,7 +828,11 @@ function Recover-Portable {
 }
 
 # --- Dispatch ----------------------------------------------------
-if ($Portable) {
+if ($Preview) {
+    Ensure-Repo
+    Invoke-Python tools\livedev-portable.py
+    if ($LASTEXITCODE -ne 0) { Write-Err "Preview failed." }
+} elseif ($Portable) {
     Recover-Portable
 } elseif ($Smart) {
     Do-Smart

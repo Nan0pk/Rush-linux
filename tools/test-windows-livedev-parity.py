@@ -497,3 +497,31 @@ $status = 0
 Recover-Portable
 if ($script:mounted) { throw 'mount leaked' }
 """)
+
+
+def test_baseline_preview_reports_unresolved_milestones_separately(tmp_path):
+    release = tmp_path / "release"
+    release.mkdir()
+    (tmp_path / "VERSION").write_text("0.7.0")
+    (release / "milestones.toml").write_text("""
+[[milestone]]
+version = "test"
+[[milestone.criteria_status]]
+criterion = "battery performance"
+verified = false
+note = "hardware gate"
+[[milestone.criteria_status]]
+criterion = "already passed"
+verified = true
+note = "hardware gate"
+""")
+    plan, pending = tmp_path / "plan.json", tmp_path / "pending.json"
+    subprocess.run([
+        sys.executable, str(TOOLS / "rush-autopilot"), "plan", "--repo", str(tmp_path),
+        "--fake-sys", str(tmp_path), "--dry-run", "--baseline-only", "--output", str(plan),
+        "--pending-hardware", str(pending),
+    ], check=True, cwd=ROOT)
+    assert json.loads(plan.read_bytes())["open_criteria"] == []
+    assert json.loads(pending.read_bytes()) == [
+        {"milestone": "test", "criterion": "battery performance", "requires_slot": "laptop"}
+    ]

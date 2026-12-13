@@ -147,10 +147,15 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         target = Path(tempfile.mkdtemp(prefix="Rush-preview-", dir=args.output.absolute()))
         run("tools/collect-hardware-inventory.py", "--output", target / "hardware-inventory.json")
-        run("tools/rush-autopilot", "plan", "--dry-run", "--baseline-only", "--output", target / "plan.json")
+        pending = target / "pending-hardware.json"
+        run("tools/rush-autopilot", "plan", "--dry-run", "--baseline-only",
+            "--output", target / "plan.json", "--pending-hardware", pending)
         plan = json.loads((target / "plan.json").read_bytes())
         print("Detected hardware class", plan["hardware_slot"])
-        print("Open criteria", len(plan["open_criteria"]))
+        gates = json.loads(pending.read_bytes())
+        print("Unverified hardware gates in repository milestones", len(gates))
+        for gate in gates:
+            print(f"  [{gate['requires_slot']}] {gate['criterion']}")
         print("Local inventory and preview only. No benchmarks or uploads.", target)
 
 

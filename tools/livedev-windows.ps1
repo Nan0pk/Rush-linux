@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1. Quick is standalone and offline.
 [CmdletBinding()]
-param([ValidateSet('Menu','Quick','Check','Prepare','Results','Portable')][string]$Mode = 'Quick')
+param([ValidateSet('Menu','Quick','Check','Prepare','Results','Portable','Preview')][string]$Mode = 'Quick')
 $ErrorActionPreference = 'Stop'
 
 function Save-WindowsSummary {
@@ -92,9 +92,10 @@ function Start-WindowsTest([string]$Action) {
         Write-Host '3  Prepare a spare USB (downloads tools and image, erases after confirmation)'
         Write-Host '4  Validate returned USB and save a ZIP (downloads validation tools)'
         Write-Host '5  Recover on a fresh PC from a trusted testOS USB (downloads validation tools)'
+        Write-Host '6  Preview baseline and pending hardware tests (downloads tools, no USB)'
         Write-Host 'Enter Q to quit. Options 2-5 require Administrator for full access.'
         $Action = switch (Read-Host 'Choose') {
-            '' {'Quick'} '1' {'Quick'} '2' {'Check'} '3' {'Prepare'} '4' {'Results'} '5' {'Portable'} default {'Quit'}
+            '' {'Quick'} '1' {'Quick'} '2' {'Check'} '3' {'Prepare'} '4' {'Results'} '5' {'Portable'} '6' {'Preview'} default {'Quit'}
         }
     }
     if ($Action -eq 'Quit') { return }
@@ -102,10 +103,10 @@ function Start-WindowsTest([string]$Action) {
     $problems = @()
     $user = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
     $admin = $user.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    if (!$admin) { $problems += 'Run as administrator for USB access.' }
+    if (!$admin -and $Action -ne 'Preview') { $problems += 'Run as administrator for USB access.' }
     if (!(Get-Command git.exe -ErrorAction SilentlyContinue)) { $problems += 'Install Git for Windows.' }
     if (!(Get-Command python.exe,py.exe,python3.exe -ErrorAction SilentlyContinue)) { $problems += 'Install Python 3.11 or newer.' }
-    if ($Action -notin @('Results','Portable')) {
+    if ($Action -notin @('Results','Portable','Preview')) {
         try { $problems += @(Get-ReleaseBlockers) } catch { $problems += 'GitHub release lookup failed. Try again later.' }
         if ($admin) {
             $problems += @(Get-HostBlockers)
@@ -124,7 +125,10 @@ function Start-WindowsTest([string]$Action) {
     $env:RUSH_LIVEDEV_SOURCE_REPO = $null
     $env:RUSH_LIVEDEV_REPO_DIR = Join-Path $env:LOCALAPPDATA ("Rush\kit-{0}" -f [guid]::NewGuid())
     $bootstrap = Join-Path $PSScriptRoot 'livedev-bootstrap.ps1'
-    if ($Action -eq 'Portable') {
+    if ($Action -eq 'Preview') {
+        & $bootstrap -Preview
+        if ($LASTEXITCODE -ne 0) { throw "Preview failed." }
+    } elseif ($Action -eq 'Portable') {
         & $bootstrap -Portable
         if ($LASTEXITCODE -ne 0) { throw "Portable recovery failed." }
     } elseif ($Action -eq 'Results') {

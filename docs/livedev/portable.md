@@ -10,6 +10,7 @@ repository. Never run scripts supplied by a returned USB.
 extract it and open tools/livedev-windows.cmd. Press Enter for the offline
 inventory. This works without Git, Python, administrator rights or a USB.
 
+Choose 6 for a repository preview without administrator access.
 For the other options see [Windows prerequisites](windows-validation.md).
 The launcher downloads a fresh checkout when preparing or collecting. Use
 Git for Windows and Python 3.11 or newer. A compressed image needs zstd.
@@ -22,10 +23,11 @@ With Git and Python 3.11 or newer, run this in a new working directory.
 
     git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git && cd Rush-linux && python3 tools/livedev-portable.py
 
-This writes an inventory and dry-run baseline plan under ~/Rush-Reports. The
-planner reads the current repository's milestones and available evidence.
-It may report ambiguous hardware. Zero open criteria is a planner result,
-never proof that tests passed. Preview files are local planning aids.
+Both preview paths save the inventory, baseline dry run and pending-hardware.json
+under Rush-Reports in your home directory. The last file lists unresolved
+hardware gates from the repository milestones, including requirements for
+other hardware classes. Baseline testing alone cannot close comparison
+criteria. Hardware detection may report an ambiguous class. Review locally.
 
 ## Boot and collect
 
