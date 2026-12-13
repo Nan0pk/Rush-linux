@@ -86,6 +86,9 @@ independent-verification rules in `docs/agent-protocol.md`.
 
 ## Hardware validation
 
+LiveDev records CPU counts as `unknown` when Linux CPU topology is missing,
+unreadable or empty. Other inventory fields and privacy checks still run.
+
 Hardware validation covers foreground latency, battery use, suspend/resume,
 thermals, storage and device power state, gaming frame time, realtime audio,
 and server workloads. A missing hardware result blocks promotion of that exact

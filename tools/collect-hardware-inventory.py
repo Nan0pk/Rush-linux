@@ -91,7 +91,12 @@ def collect_cpu() -> dict:
             break
     info["model"] = model
     # Topology
-    cpu_dirs = [d for d in os.listdir("/sys/devices/system/cpu/") if d.startswith("cpu") and d[3:].isdigit()]
+    try:
+        entries = os.listdir("/sys/devices/system/cpu/")
+    except OSError:
+        # Containers may omit sysfs or restrict access to CPU topology.
+        entries = []
+    cpu_dirs = [d for d in entries if d.startswith("cpu") and d[3:].isdigit()]
     online = [d for d in cpu_dirs if safe_read(f"/sys/devices/system/cpu/{d}/online") != "0"]
     packages = set()
     cores = set()
@@ -103,7 +108,7 @@ def collect_cpu() -> dict:
             packages.add(package)
         if package and core:
             cores.add((package, core))
-    info["online_cpus"] = len(online)
+    info["online_cpus"] = len(online) if cpu_dirs else "unknown"
     info["sockets"] = len(packages) or "unknown"
     info["physical_cores"] = len(cores) or "unknown"
     info["threads_per_core"] = round(len(online) / len(cores), 1) if cores else "unknown"
