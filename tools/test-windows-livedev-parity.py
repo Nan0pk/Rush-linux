@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import hashlib
@@ -294,3 +295,133 @@ def test_native_windows_junction_is_rejected(tmp_path: Path):
         assert junction in safety.reject_non_regular(tmp_path)
     finally:
         os.rmdir(junction)
+
+
+def _run_kit(tmp_path, script):
+    shell = shutil.which("powershell.exe" if os.name == "nt" else "pwsh")
+    if not shell:
+        if os.name == "nt":
+            pytest.fail("Windows PowerShell missing")
+        pytest.skip("PowerShell unavailable")
+    fixture = tmp_path / "kit-test.ps1"
+    fixture.write_text(
+        "$ErrorActionPreference = 'Stop'\n. ./tools/livedev-windows.ps1\n" + script,
+        encoding="ascii",
+    )
+    result = subprocess.run(
+        [shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(fixture)],
+        cwd=ROOT, env={**os.environ, "LOCALAPPDATA": str(tmp_path)},
+        capture_output=True, text=True, timeout=45,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_quick_windows_offline_allowlist(tmp_path):
+    _run_kit(tmp_path, """
+function Get-CimInstance($class) {
+    if ($class -eq 'Win32_Battery') { return }
+    [pscustomobject]@{Name='model'; TotalPhysicalMemory=8GB; BuildNumber=22631
+        Architecture=9; NumberOfLogicalProcessors=4; SerialNumber='PRIVATE'; UserName='PRIVATE'}
+}
+function Invoke-RestMethod { throw 'network' }
+function Get-Disk { throw 'disk access' }
+function Read-Host { return '' }
+Start-WindowsTest Menu
+Start-WindowsTest Quick
+""")
+    files = list((tmp_path / "Rush" / "Reports").glob("*.json"))
+    assert len(files) == 2
+    assert json.loads(files[0].read_bytes()) == {
+        "kind": "rush-windows-inventory-v1", "linux_evidence": False,
+        "windows_build": 22631, "cpu": "model", "architecture_code": 9,
+        "logical_processors": 4, "ram_gib": 8, "graphics": ["model"], "battery_present": False,
+    }
+
+
+def test_kit_blocks_incomplete_release_and_unsafe_hosts(tmp_path):
+    _run_kit(tmp_path, """
+$assets = @('testos-x.raw','SHA256SUMS')
+function Invoke-RestMethod {
+    [pscustomobject]@{ draft=$true }
+    [pscustomobject]@{ draft=$false; tag_name='vX'; assets=@($assets | ForEach-Object { @{name=$_} }) }
+}
+$missing = @(Get-ReleaseBlockers)
+if ($missing.Count -ne 2 -or !$missing[0].EndsWith('commit.txt') -or !$missing[1].EndsWith('version.txt')) { throw "$missing" }
+$assets += @('testos-image-commit.txt','testos-version.txt')
+if (@(Get-ReleaseBlockers).Count) { throw 'complete release' }
+function Get-CimInstance { @{Architecture=9} }
+function Confirm-SecureBootUEFI { $secure }
+function Get-BitLockerVolume { $volume }
+$secure = $true
+$volume = @{VolumeStatus='FullyEncrypted';ProtectionStatus='Off'}
+if (@(Get-HostBlockers).Count -lt 2) { throw 'protected' }
+$secure = $null
+$volume = $null
+if (@(Get-HostBlockers).Count -lt 2) { throw 'unknown' }
+$secure = $false
+$volume = @{VolumeStatus='FullyDecrypted';ProtectionStatus='Off'}
+if ([Environment]::Is64BitProcess -and @(Get-HostBlockers).Count) { throw 'compatible' }
+$drive = @{Number=2;BusType='USB';IsSystem=$false;IsBoot=$false;IsOffline=$false;IsReadOnly=$false;UniqueId='a'}
+function Get-Disk { $drives }
+$drives = @($drive)
+if ((Get-TestDisk).Number -ne 2) { throw 'candidate' }
+foreach ($case in 'multiple','system','unknown') {
+    $drives = @($drive)
+    if ($case -eq 'multiple') { $drives += $drive }
+    if ($case -eq 'system') { $drive.IsSystem=$true }
+    if ($case -eq 'unknown') { $drive.Remove('IsSystem') }
+    try { Get-TestDisk } catch { continue }
+    throw "accepted $case"
+}
+""")
+
+
+def test_windows_rechecks_target_and_exports_only_after_validation():
+    installer = (ROOT / "testos/install.ps1").read_text()
+    start = installer.index("Confirmation was not 'yes'")
+    assert installer.index("Type 'yes' to erase") < installer.index("$Confirm = Read-Host") < start
+    assert "diskpart" not in installer.lower()
+    assert "skipping download and decompression" not in installer
+    clear = installer.index("Clear-Disk -Number")
+    assert start < installer.index("Assert-TargetDisk", start) < clear
+    assert clear < installer.index("Assert-TargetDisk", clear) < installer.index("[System.IO.FileStream]::new(", clear)
+    bootstrap = (TOOLS / "livedev-bootstrap.ps1").read_text()
+    resume = bootstrap.split("function Do-Resume")[1]
+    assert resume.index("--strict") < resume.index('Save-Checkpoint $runId "validated"') < resume.index("if ($LocalZip)")
+    assert "return" in resume.split("CreateFromDirectory")[1].split("rush-submit-evidence")[0]
+
+
+def test_local_zip_never_submits_or_exports_failed_validation(tmp_path):
+    import zipfile
+
+    _run_kit(tmp_path, r"""
+$src = Get-Content -Raw ./tools/livedev-bootstrap.ps1
+$body = $src.Substring($src.IndexOf('function Get-RushSha256'))
+. ([scriptblock]::Create($body.Substring(0, $body.IndexOf('# --- USB result detection'))))
+function Ensure-Repo {}
+function Write-Info {}
+function Write-OK {}
+function Write-Err($message) { throw $message }
+function Save-Checkpoint {}
+function Test-ReparsePoint { return $false }
+function Get-CheckpointData { @{run_id='run-demo';run_dir=$env:LOCALAPPDATA;plan_path=$plan} }
+function Copy-MatchingResultsIntoRunDir($dest) { Copy-Item $plan $dest; return $true }
+function Invoke-Python {
+    if ($args[0] -notlike '*validate-testos-evidence.py' -or $args -notcontains '--strict') { throw 'unexpected command' }
+    $global:LASTEXITCODE = $status
+}
+$plan = Join-Path $env:LOCALAPPDATA 'plan.json'
+Set-Content -Path $plan -Value '{}'
+if ((Get-RushSha256 $plan) -notmatch '^[0-9a-f]{64}$') { throw 'invalid digest' }
+$LocalZip = $true
+$status = 1
+try { Do-Resume; throw 'accepted invalid evidence' } catch {
+    if ($_.Exception.Message -notlike 'Strict evidence validation failed*') { throw }
+}
+if (Get-ChildItem $env:LOCALAPPDATA -Filter '*.zip*') { throw 'premature export' }
+$status = 0
+Do-Resume
+""")
+    archive, = tmp_path.glob("Rush-Results-*.zip")
+    with zipfile.ZipFile(archive) as zf:
+        assert zf.namelist() == ["plan.json"]

@@ -12,7 +12,7 @@
 #      and SHA256SUMS to a temp directory.
 #   3. Verifies the checksums.
 #   4. Refuses to write to a drive that's in use or that looks like the system disk.
-#   5. Asks you to confirm the device path twice.
+#   5. Shows disk details and asks for explicit confirmation unless -Force is supplied.
 #   6. Writes the image to the USB using dd-equivalent direct disk writes
 #      (no Rufus, no Etcher, no WSL - pure PowerShell).
 #   7. Prints next steps for collecting results.
@@ -64,6 +64,16 @@ $ErrorActionPreference = "Stop"
 function Write-Info  { param([string]$msg) Write-Host ">> $msg" -ForegroundColor White }
 function Write-OK    { param([string]$msg) Write-Host "[OK] $msg" -ForegroundColor Green }
 function Write-Warn  { param([string]$msg) Write-Host "[!]  $msg" -ForegroundColor Yellow }
+# These launchers can run standalone without Get-FileHash in the host.
+function Get-RushSha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function Write-Err   { param([string]$msg) Write-Host "[X]  $msg" -ForegroundColor Red; exit 1 }
 
 # --- Start transcript for full install logging --------------------
@@ -273,7 +283,7 @@ try {
             if ($Line -match '^\s*([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($FileName) + '\s*$') {
                 $ExpectedHash = $Matches[1].ToLower()
                 Write-Info "Verifying SHA256 for $FileName ..."
-                $ActualHash = (Get-FileHash -Path $FilePath -Algorithm SHA256).Hash.ToLower()
+                $ActualHash = (Get-RushSha256 $FilePath)
                 if ($ActualHash -eq $ExpectedHash) {
                     Write-OK "SHA256 OK for $FileName"
                     return $true
@@ -352,9 +362,11 @@ try {
 
     if ($ImageFile) {
         # ---- PATH A: user supplied a local file ------------------
-        if (-not (Test-Path $ImageFile)) {
+        if (-not (Test-Path -LiteralPath $ImageFile -PathType Leaf)) {
             Write-Err "The file specified with -ImageFile does not exist: $ImageFile"
         }
+        # Resolve once so .NET and native tools consume the same file after Set-Location.
+        $ImageFile = (Resolve-Path -LiteralPath $ImageFile -ErrorAction Stop).ProviderPath
         $localName = Split-Path $ImageFile -Leaf
         Write-Info "Using local file: $ImageFile"
 
@@ -382,34 +394,15 @@ try {
         # ---- PATH B: download (with cache) -----------------------
         Write-Info "Checking cache at $CacheDir ..."
 
-        # Sub-path B1: cached .raw exists and .zst hash matches -> skip both download AND decompress
-        if ($IsZst -and (Test-Path $RawCachePath) -and (Test-Path $ZstCachePath) -and -not $SkipVerification -and $SumsContent) {
-            $zstHashOk = $false
-            foreach ($Line in ($SumsContent -split "`n")) {
-                if ($Line -match '^\s*([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($ImageAsset.name) + '\s*$') {
-                    $ExpectedHash = $Matches[1].ToLower()
-                    $ActualHash   = (Get-FileHash -Path $ZstCachePath -Algorithm SHA256).Hash.ToLower()
-                    if ($ActualHash -eq $ExpectedHash) { $zstHashOk = $true }
-                    break
-                }
-            }
-            if ($zstHashOk) {
-                Write-OK "Cache hit (raw+zst): using $RawCachePath (skipping download and decompression)."
-                $ResolvedRaw = $RawCachePath
-            } else {
-                Write-Warn "Cached .zst hash mismatch - stale cache. Deleting and re-downloading."
-                Remove-Item $ZstCachePath -Force -ErrorAction SilentlyContinue
-                Remove-Item $RawCachePath -Force -ErrorAction SilentlyContinue
-            }
-        }
-
+        # The checksum authenticates only the compressed bytes. Recreate
+        # the raw file even on a cache hit to avoid writing stale contents.
         # Sub-path B2: cached .zst exists, hash matches -> skip download, decompress to .raw
         if ($null -eq $ResolvedRaw -and $IsZst -and (Test-Path $ZstCachePath) -and -not $SkipVerification -and $SumsContent) {
             $zstHashOk = $false
             foreach ($Line in ($SumsContent -split "`n")) {
                 if ($Line -match '^\s*([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($ImageAsset.name) + '\s*$') {
                     $ExpectedHash = $Matches[1].ToLower()
-                    $ActualHash   = (Get-FileHash -Path $ZstCachePath -Algorithm SHA256).Hash.ToLower()
+                    $ActualHash   = (Get-RushSha256 $ZstCachePath)
                     if ($ActualHash -eq $ExpectedHash) { $zstHashOk = $true }
                     break
                 }
@@ -536,15 +529,22 @@ try {
         Write-Err "Disk $DiskNum not found. Check 'Get-Disk' and pass a valid -Device \\.\PhysicalDrive<N>."
     }
 
-    # --- Safety check 1: refuse the Windows system disk ---------
-    try {
-        $SystemDisk = Get-Partition | Where-Object { $_.DriveLetter -eq $env:SystemDrive[0] } | Select-Object -ExpandProperty DiskNumber -First 1
-        if ($null -ne $SystemDisk -and $DiskNum -eq $SystemDisk) {
-            Write-Err "Device $Device is the Windows system disk (Disk $SystemDisk, $($DiskInfo.FriendlyName)). Refusing to overwrite. If you really meant to write to your boot disk, you're holding the script wrong - use a USB stick."
+    function Assert-TargetDisk {
+        $current = Get-Disk -Number $DiskNum -ErrorAction Stop
+        $system = @(Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction Stop)
+        if ($system.Count -ne 1 -or $null -eq $system[0].DiskNumber -or
+            $DiskNum -eq $system[0].DiskNumber -or $false -ne $current.IsBoot -or
+            $false -ne $current.IsSystem -or $false -ne $current.IsOffline -or
+            $false -ne $current.IsReadOnly) {
+            Write-Err "Cannot establish a writable non-system target. Refusing disk access."
         }
-    } catch {
-        Write-Warn "Could not determine the system disk for safety check. Proceed with extreme caution."
+        if ([string]::IsNullOrWhiteSpace($DiskInfo.UniqueId) -or
+            $current.UniqueId -cne $DiskInfo.UniqueId -or $current.Size -ne $DiskInfo.Size -or
+            $current.BusType -ne $DiskInfo.BusType -or $current.Number -ne $DiskNum) {
+            Write-Err "Disk identity unavailable or changed. Refusing disk access."
+        }
     }
+    Assert-TargetDisk
 
     # --- Safety check 2: refuse non-USB bus types unless -Force -
     # A USB stick shows up as BusType=USB. Internal SATA/NVMe disks show
@@ -607,12 +607,14 @@ try {
     Write-Host ""
 
     if (-not $Force) {
-        $Confirm = Read-Host "Is this your USB stick? Type 'yes' to confirm (anything else aborts)"
+        Write-Host "Is this your USB stick? Type 'yes' to erase it, or press Enter to abort."
+        $Confirm = Read-Host "Confirm"
         if ($Confirm -ne 'yes') {
             Write-Err "Confirmation was not 'yes'. Aborting."
         }
     }
 
+    Assert-TargetDisk
     # --- Clear mounted volumes (DESTRUCTIVE — after confirmation) ----------
     # Clear-Disk destroys ALL data on the disk, so it MUST run only AFTER the
     # operator has typed 'yes' above (or passed -Force). The detection above
@@ -631,6 +633,7 @@ try {
             }
         }
         try {
+            Assert-TargetDisk
             Clear-Disk -Number $DiskNum -RemoveData -RemoveOEM -Confirm:$false -ErrorAction Stop
             Write-OK "Disk $DiskNum cleared. Ready for image write."
             Write-Info "Waiting for Windows to settle after disk clear..."
@@ -638,7 +641,7 @@ try {
             try { Update-HostStorageCache -ErrorAction SilentlyContinue } catch {}
             Start-Sleep -Seconds 1
         } catch {
-            Write-Err "Could not clear disk $DiskNum automatically. The error was: $($_.Exception.Message). Try closing any Explorer windows showing the USB, then re-run. As a last resort: open 'diskpart' as admin, run 'select disk $DiskNum' then 'clean', then re-run this script."
+            Write-Err "Could not clear disk $DiskNum. Stop and recheck the target before retrying. $($_.Exception.Message)"
         }
     }
 
@@ -659,6 +662,7 @@ try {
     $BufferSize = 4MB
 
     for ($Attempt = 1; $Attempt -le $MaxAttempts; $Attempt++) {
+        Assert-TargetDisk
         Write-Info "Opening $Device for raw write (attempt $Attempt of $MaxAttempts)..."
 
         $OutStream = $null
@@ -685,7 +689,7 @@ try {
                 Start-Sleep -Seconds 1
                 continue
             }
-            Write-Err "Failed to open $Device after $MaxAttempts attempts (Win32 error $ErrCode). Try: 1) Close all Explorer/Disk Management windows. 2) Run 'diskpart' as admin, 'select disk $DiskNum', 'clean'. 3) Re-run this script."
+            Write-Err "Failed to open $Device (Win32 error $ErrCode). Stop and recheck the target before retrying."
         }
 
         try {
@@ -761,7 +765,7 @@ try {
     Write-Host "  1. Plug the USB into the test machine."
     Write-Host "  2. Reboot. Enter the boot menu (F12, F8, F11, or Esc - depends on vendor)."
     Write-Host "  3. Pick the USB from the list."
-    Write-Host "  4. (If it refuses to boot) Disable Secure Boot - testOS UKIs are unsigned for now."
+    Write-Host "  4. If boot fails, stop. Leave Secure Boot unchanged. testOS is unsigned."
     Write-Host "  5. testOS boots, shows a menu of benchmarks."
     Write-Host "  6. Pick 'Run all' (0) or specific test numbers. Press Esc to abort."
     Write-Host "  7. When done, testOS syncs the USB and reboots back to the host OS."

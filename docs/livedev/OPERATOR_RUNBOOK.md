@@ -1,5 +1,7 @@
 # Rush LiveDev Operator Runbook
 
+For a Windows inventory or guided USB check, see [Testing from Windows](windows-validation.md).
+
 ## Start here — pick a path
 
 LiveDev has two operator paths:

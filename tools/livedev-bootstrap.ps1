@@ -28,6 +28,7 @@ param(
     [switch]$DryRun,
     [switch]$SkipMock,
     [switch]$Submit,
+    [switch]$LocalZip,
     [string]$Device,
     [switch]$Help
 )
@@ -76,7 +77,7 @@ function Get-Python {
         if ($c -eq "py") { $args = @("-3", "--version") }
         try {
             $out = & $cmd @args 2>&1
-            if ($LASTEXITCODE -eq 0 -and "$out" -match "^Python [0-9]") {
+            if ($LASTEXITCODE -eq 0 -and "$out" -match '^Python 3\.(\d+)' -and [int]$Matches[1] -ge 11) {
                 $script:PythonBin = if ($c -eq "py") { "py -3" } else { $c }
                 return $script:PythonBin
             }
@@ -84,7 +85,7 @@ function Get-Python {
             # Try next candidate.
         }
     }
-    Write-Err "Python not found. Install Python 3 from https://python.org (or 'winget install Python.Python.3') and re-run."
+    Write-Err "Install Python 3.11 or newer from https://python.org (or 'winget install Python.Python.3') and re-run."
 }
 
 function Invoke-Python {
@@ -126,6 +127,7 @@ Flags:
   -SkipMock        Skip the mock verification step (used with -Auto).
   -Submit          Used with -Resume: open a real evidence PR for maintainer review.
                     No auto-merge. Requires GH_TOKEN env var.
+  -LocalZip        With -Resume, export validated results locally without submission.
   -Device <path>   Optional USB device path (e.g. \\.\PhysicalDrive1).
   -Help            Show this message.
 
@@ -142,6 +144,10 @@ Safety:
   - Never fabricates hardware evidence.
 '@ | Write-Host
     exit 0
+}
+
+if ($LocalZip -and (!$Resume -or $Submit -or $Smart -or $Auto -or $DryRun)) {
+    Write-Err "Use -LocalZip only with -Resume and without submission."
 }
 
 if (-not $Auto -and -not $Resume -and -not $Smart) {
@@ -372,6 +378,16 @@ function Install-RunIntentOnUsb {
 }
 
 # --- AUTO MODE ---------------------------------------------------
+# These launchers can run standalone without Get-FileHash in the host.
+function Get-RushSha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function Do-Auto {
     Write-Info "=== Rush LiveDev - one-command USB workflow (-Auto) ==="
     Ensure-Repo
@@ -453,7 +469,7 @@ function Do-Auto {
         }
         $planPath = Join-Path $persistentRunDir "plan.json"
         if (Test-Path $planPath) {
-            if ((Get-FileHash $planPath -Algorithm SHA256).Hash -ne (Get-FileHash $generatedPlan -Algorithm SHA256).Hash) {
+            if ((Get-RushSha256 $planPath) -ne (Get-RushSha256 $generatedPlan)) {
                 Write-Err "Existing persistent plan differs from the newly generated plan. Start a fresh run."
             }
         } else {
@@ -476,10 +492,10 @@ function Do-Auto {
     } else {
         $installArgs = @()
         if ($Device) { $installArgs += @("-Device", $Device) }
-        $installOutput = & powershell -ExecutionPolicy Bypass -File testos\install.ps1 @installArgs 2>&1
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File testos\install.ps1 @installArgs 2>&1 |
+            Tee-Object -Variable installOutput | ForEach-Object { Write-Host "$_" }
         $installExit = $LASTEXITCODE
         $installLines = @($installOutput | ForEach-Object { "$_" })
-        $installLines | ForEach-Object { Write-Host $_ }
         if ($installExit -ne 0) { Write-Err "testOS installer failed." }
         $imagePath = ([string]($installLines | Where-Object { $_ -like 'TESTOS_RAW_IMAGE: *' } | Select-Object -First 1) -replace '^TESTOS_RAW_IMAGE:\s*','').Trim()
         $usbDevice = ([string]($installLines | Where-Object { $_ -like 'TESTOS_USB_DEVICE: *' } | Select-Object -First 1) -replace '^TESTOS_USB_DEVICE:\s*','').Trim()
@@ -510,7 +526,7 @@ function Print-BootInstructions {
 
     3. Pick the USB from the boot menu.
 
-    4. If it refuses to boot, disable Secure Boot in the BIOS.
+    4. If it refuses to boot, stop. Leave firmware settings unchanged.
        (testOS UKIs are unsigned for now.)
 
     5. testOS boots to a console menu:
@@ -524,6 +540,7 @@ function Print-BootInstructions {
     7. Unplug the USB, plug it back into THIS workstation, and run:
 
          .\livedev-bootstrap.ps1 -Resume
+         Or choose option 4 in livedev-windows.cmd for a local ZIP.
 
     ---
 
@@ -623,7 +640,7 @@ function Do-Resume {
     if (-not (Test-Path $usbPlan -PathType Leaf) -or (Test-ReparsePoint $usbPlan)) {
         Write-Err "Collected evidence has no regular plan.json."
     }
-    if ((Get-FileHash $usbPlan -Algorithm SHA256).Hash -ne (Get-FileHash $cp.plan_path -Algorithm SHA256).Hash) {
+    if ((Get-RushSha256 $usbPlan) -ne (Get-RushSha256 $cp.plan_path)) {
         Write-Err "USB plan does not match the persistent pre-reboot plan."
     }
     if ($cp.inventory_path) {
@@ -641,6 +658,14 @@ function Do-Resume {
     Save-Checkpoint $runId "validated" $runRoot $cp.inventory_path $cp.plan_path
 
     Write-Host ""
+    if ($LocalZip) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = Join-Path $runRoot ("Rush-Results-{0}.zip" -f [guid]::NewGuid())
+        [IO.Compression.ZipFile]::CreateFromDirectory($runDir, "$zip.partial")
+        [IO.File]::Move("$zip.partial", $zip)
+        Write-OK "Validated locally. Review before sharing. Saved $zip"
+        return
+    }
     Write-Info "Step 3/3: Unified draft-only evidence submission."
     $submitArgs = @("tools\rush-submit-evidence", $runDir, "--submit-mode", "auto")
     if (-not $Submit) { $submitArgs += "--dry-run" }
@@ -763,3 +788,4 @@ if ($Smart) {
 } else {
     Do-Auto
 }
+exit 0
