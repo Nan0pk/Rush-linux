@@ -22,8 +22,8 @@
 #             mode and measure nothing. Cleanup restores only state this run
 #             changed, including the prior tuned profile.
 #
-# Both arms MUST run on battery: Criterion 3 is an on-battery measurement, and
-# the only energy counter a non-root process can read on this class of hardware
+# The default laptop profile requires battery power for Criterion 3.
+# On the reference laptop, the only counter available to ordinary users
 # is the battery charge counter, which reads zero while the charger holds the
 # pack full. The energy source is pinned for both arms so the two transcripts
 # cannot silently end up comparing RAPL against the battery.
@@ -43,7 +43,8 @@
 #   --user NAME       desktop user for the graphical phases (default: owner of
 #                     the active seat, else SUDO_USER)
 #   --min-battery N   refuse to start below N% (default 70)
-#   --ac-ok           allow an on-AC run (Criterion 2 only; energy unmeasurable)
+#   --desktop         batteryless, tuned balanced, readable package-0 RAPL (Criterion 2 only)
+#   --ac-ok           laptop AC exception (Criterion 2 only, battery energy unavailable)
 
 set -euo pipefail
 
@@ -54,6 +55,8 @@ SCALE=1
 DESKTOP_USER="${SUDO_USER:-}"
 MIN_BATTERY=70
 AC_OK=0
+PROFILE=laptop
+ENERGY_SOURCE=battery
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -63,8 +66,9 @@ while [[ $# -gt 0 ]]; do
         --scale) SCALE="$2"; shift 2 ;;
         --user) DESKTOP_USER="$2"; shift 2 ;;
         --min-battery) MIN_BATTERY="$2"; shift 2 ;;
+        --desktop) PROFILE=desktop; ENERGY_SOURCE=rapl; AC_OK=1; shift ;;
         --ac-ok) AC_OK=1; shift ;;
-        -h|--help) sed -n '2,49p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,/^$/{ /^#/p; }' "$0"; exit 0 ;;
         *) echo "unknown arg: $1" >&2; exit 2 ;;
     esac
 done
@@ -135,7 +139,7 @@ fi
 # harness manufactured. On the nominated Fedora 44 reference host that means
 # tuned must already be active in balanced. Refuse mismatched host state rather
 # than silently changing it.
-if [[ "$ARM" == "baseline" || "$ARM" == "both" ]]; then
+if [[ "$ARM" == "baseline" || "$ARM" == "both" || "$PROFILE" == "desktop" ]]; then
     if (( TUNED_WAS_ACTIVE == 0 )); then
         echo "error: tuned is not active; refusing to start it just to manufacture the baseline" >&2
         exit 1
@@ -146,18 +150,55 @@ if [[ "$ARM" == "baseline" || "$ARM" == "both" ]]; then
     fi
 fi
 
-ac_online=0
-for f in /sys/class/power_supply/*/online; do
-    [[ -r "$f" ]] || continue
-    kind="$(cat "$(dirname "$f")/type" 2>/dev/null || echo)"
-    case "$kind" in
-        Mains|USB|USB_C|USB_PD) [[ "$(cat "$f")" == "1" ]] && ac_online=1 ;;
-    esac
-done
-battery_pct="$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo 0)"
+# Refuse unsupported desktop measurements before any service or output changes.
+desktop_preflight() {
+    local supplies="$1" domain="$2" supply kind sample
+    [[ "$USER_UID" != 0 && -d "$supplies" && -r "$supplies" && -x "$supplies" ]] || {
+        echo "error: desktop requires a non-root session and visible power supplies" >&2
+        return 1
+    }
+    for supply in "$supplies"/*; do
+        [[ -e "$supply" ]] || continue
+        kind="$(cat "$supply/type")" || return 1
+        if [[ -z "$kind" || "$kind" == Battery || "${supply##*/}" == BAT* ]]; then
+            echo "error: desktop profile requires a batteryless system" >&2
+            return 1
+        fi
+    done
+    [[ "$(cat "$domain/name")" == package-0 ]] || {
+        echo "error: expected Intel RAPL package-0" >&2
+        return 1
+    }
+    sample="$(runuser -u "$DESKTOP_USER" -- cat "$domain/energy_uj")" || {
+        echo "error: RAPL unavailable to session user, refusing desktop capture" >&2
+        return 1
+    }
+    [[ "$sample" =~ ^[0-9]+$ ]] || {
+        echo "error: invalid RAPL counter" >&2
+        return 1
+    }
+}
 
-if (( ac_online == 1 )) && (( AC_OK == 0 )); then
-    cat >&2 <<MSG
+if [[ "$PROFILE" == desktop ]]; then
+    for variable in "${!RUSHBENCH_@}"; do
+        echo "error: unset $variable before desktop capture to avoid inherited overrides" >&2
+        exit 1
+    done
+    desktop_preflight /sys/class/power_supply /sys/class/powercap/intel-rapl:0
+    battery_pct=na
+else
+    ac_online=0
+    for f in /sys/class/power_supply/*/online; do
+        [[ -r "$f" ]] || continue
+        kind="$(cat "$(dirname "$f")/type" 2>/dev/null || echo)"
+        case "$kind" in
+            Mains|USB|USB_C|USB_PD) [[ "$(cat "$f")" == "1" ]] && ac_online=1 ;;
+        esac
+    done
+    battery_pct="$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo 0)"
+
+    if (( ac_online == 1 )) && (( AC_OK == 0 )); then
+        cat >&2 <<MSG
 error: the charger is attached.
 
 Criterion 3 is an on-battery measurement, and the battery charge counter reads
@@ -165,11 +206,12 @@ zero while the charger holds the pack full, so an on-AC run produces a
 real-looking 0 W for every energy metric. Unplug and re-run, or pass --ac-ok to
 capture a Criterion 2-only arm with the energy metrics recorded unsupported.
 MSG
-    exit 1
-fi
-if (( ac_online == 0 )) && (( battery_pct < MIN_BATTERY )); then
-    echo "error: battery at ${battery_pct}% is below --min-battery ${MIN_BATTERY}%" >&2
-    exit 1
+        exit 1
+    fi
+    if (( ac_online == 0 )) && (( battery_pct < MIN_BATTERY )); then
+        echo "error: battery at ${battery_pct}% is below --min-battery ${MIN_BATTERY}%" >&2
+        exit 1
+    fi
 fi
 
 # Seed the arm directory from the evidence template on first use so VERDICT.md
@@ -184,7 +226,7 @@ mkdir -p "$DIR"
 LOG="$DIR/capture.log"
 exec > >(tee -a "$LOG") 2>&1
 echo "=== phase-d-capture $(date -u +%Y-%m-%dT%H:%M:%SZ) arm=$ARM cycles=$CYCLES scale=$SCALE"
-echo "=== optid_version=$OPTID_VERSION desktop_user=$DESKTOP_USER battery=${battery_pct}%"
+echo "=== optid_version=$OPTID_VERSION desktop_user=$DESKTOP_USER profile=$PROFILE counter=$ENERGY_SOURCE battery_pct=$battery_pct"
 echo "=== tuned_initial_active=$TUNED_WAS_ACTIVE tuned_initial_profile=${TUNED_PROFILE_BEFORE:-unknown}"
 
 # --------------------------------------------------------------- system state
@@ -298,7 +340,8 @@ run_rushbench() {
         XDG_RUNTIME_DIR="/run/user/$USER_UID" \
         WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
         DISPLAY="${DISPLAY:-:0}" \
-        RUSHBENCH_ENERGY_SOURCE=battery \
+        RUSHBENCH_ENERGY_SOURCE="$ENERGY_SOURCE" \
+        RUSHBENCH_CAPTURE_PROFILE="$PROFILE" \
         RUSHBENCH_PHASE_SCALE="$SCALE" \
         RUSHBENCH_OPTID_BIN="$OPTID" \
         RUSHBENCH_WORK_DIR="$RUN_WORK_DIR" \
@@ -319,7 +362,11 @@ run_rushbench() {
 capture_baseline() {
     echo "--- D3 baseline arm: observed mainstream default, no optid"
     echo "[baseline] tuned was already active; profile: $(tuned-adm active 2>/dev/null || echo unknown)"
-    run_rushbench "baseline-fedora44-tuned-balanced-$(hostname)" "$DIR/baseline"
+    local baseline="baseline-fedora44-tuned-balanced"
+    if [[ "$PROFILE" == desktop ]]; then
+        baseline="baseline-desktop-tuned-balanced"
+    fi
+    run_rushbench "$baseline-$(hostname)" "$DIR/baseline"
 }
 
 capture_optid() {

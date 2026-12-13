@@ -917,6 +917,24 @@ fn write_meta(dir: &Path, lever: &str, started_at: &str) -> Result<(), String> {
     fs::write(dir.join("meta.txt"), meta).map_err(|e| format!("write meta.txt: {e}"))
 }
 
+// A batteryless machine may expose no mains sensor. Do not infer battery use
+// from a missing signal or an offline peripheral power supply.
+fn preset_power_source(
+    desktop: bool,
+    on_ac: Option<bool>,
+    ac_ok: bool,
+    source: &EnergySource,
+) -> Result<&'static str, String> {
+    if desktop && (!ac_ok || !matches!(source, EnergySource::Rapl(_))) {
+        return Err("desktop capture requires --ac-ok and package RAPL".into());
+    }
+    Ok(match (on_ac, desktop) {
+        (Some(true), _) => "ac",
+        (_, true) => "unknown",
+        (_, false) => "battery",
+    })
+}
+
 /// Run `cycles` cycles of `preset` and write the evidence artifacts.
 pub fn run_preset(
     preset: &str,
@@ -934,8 +952,7 @@ pub fn run_preset(
     };
 
     let on_ac = read_on_ac();
-    let power_source = if on_ac == Some(true) { "ac" } else { "battery" };
-    if power_source == "ac" && !ac_ok {
+    if on_ac == Some(true) && !ac_ok {
         return Err(
             "Refusing to run on AC power: Criterion 3 is an on-battery measurement. \
              Unplug, or pass --ac-ok for a Criterion 2-only run."
@@ -944,6 +961,8 @@ pub fn run_preset(
     }
 
     let energy_source = EnergySource::detect().map_err(|e| format!("no_energy_counter: {e}"))?;
+    let desktop = std::env::var("RUSHBENCH_CAPTURE_PROFILE").as_deref() == Ok("desktop");
+    let power_source = preset_power_source(desktop, on_ac, ac_ok, &energy_source)?;
     // A battery charge counter measures nothing while the charger holds the pack
     // full, so on AC it would report a real-looking 0 W instead of refusing.
     let energy_is_measurable =
@@ -967,6 +986,13 @@ pub fn run_preset(
         format!("rushbench preset={preset} tag={tag} lever={lever} cycles={cycles}"),
         &mut transcript,
     );
+    if desktop {
+        say(
+            "capture_profile=desktop energy_scope=package-0 battery_criterion=not_applicable"
+                .into(),
+            &mut transcript,
+        );
+    }
     say(
         format!("started_at={started_at} power_source={power_source} on_ac={on_ac:?}"),
         &mut transcript,
@@ -1020,7 +1046,7 @@ pub fn run_preset(
     // minutes of a run, so the first cycle measured no energy at all and the
     // step that followed landed on a later window as an impossible 188 W. Wait
     // for the counter to actually move before starting cycle 1.
-    if on_ac != Some(true) {
+    if !desktop && on_ac != Some(true) {
         let warmup_limit = Duration::from_secs(
             std::env::var("RUSHBENCH_COUNTER_WARMUP_SECS")
                 .ok()
@@ -1354,6 +1380,25 @@ pub fn run_preset(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_power_requires_rapl_and_never_implies_battery() {
+        let rapl = EnergySource::Rapl("energy_uj".into());
+        let battery = EnergySource::Battery("energy_now".into());
+        for state in [None, Some(false), Some(true)] {
+            assert!(preset_power_source(true, state, true, &battery).is_err());
+            assert!(preset_power_source(true, state, false, &rapl).is_err());
+            let expected = if state == Some(true) { "ac" } else { "unknown" };
+            assert_eq!(
+                preset_power_source(true, state, true, &rapl).unwrap(),
+                expected
+            );
+        }
+        assert_eq!(
+            preset_power_source(false, Some(false), false, &battery).unwrap(),
+            "battery"
+        );
+    }
 
     fn process_is_running(pid: u32) -> bool {
         let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else {
