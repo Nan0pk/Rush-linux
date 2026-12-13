@@ -29,6 +29,7 @@ param(
     [switch]$SkipMock,
     [switch]$Submit,
     [switch]$LocalZip,
+    [switch]$Portable,
     [string]$Device,
     [switch]$Help
 )
@@ -127,6 +128,7 @@ Flags:
   -SkipMock        Skip the mock verification step (used with -Auto).
   -Submit          Used with -Resume: open a real evidence PR for maintainer review.
                     No auto-merge. Requires GH_TOKEN env var.
+  -Portable        Recover one trusted USB locally without a host checkpoint.
   -LocalZip        With -Resume, export validated results locally without submission.
   -Device <path>   Optional USB device path (e.g. \\.\PhysicalDrive1).
   -Help            Show this message.
@@ -150,7 +152,10 @@ if ($LocalZip -and (!$Resume -or $Submit -or $Smart -or $Auto -or $DryRun)) {
     Write-Err "Use -LocalZip only with -Resume and without submission."
 }
 
-if (-not $Auto -and -not $Resume -and -not $Smart) {
+if ($Portable -and ($Resume -or $Submit -or $Auto -or $Smart -or $DryRun -or $Device)) {
+    Write-Err "Use -Portable alone for local recovery."
+}
+if (-not $Portable -and -not $Auto -and -not $Resume -and -not $Smart) {
     # Default to Smart mode when no mode flag given.
     $Smart = $true
 }
@@ -780,8 +785,47 @@ function Do-Smart {
     }
 }
 
+function Recover-Portable {
+    Ensure-Repo
+    $drives = @(Get-Disk -ErrorAction Stop | Where-Object { $_.BusType -eq 'USB' })
+    if ($drives.Count -ne 1 -or $false -ne $drives[0].IsSystem -or $false -ne $drives[0].IsBoot) {
+        throw "Connect exactly one non-system testOS USB."
+    }
+    $number = $drives[0].Number
+    $parts = @(Get-Partition -DiskNumber $number -ErrorAction Stop | Where-Object {
+        $_.GptType -eq '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'
+    })
+    if ($parts.Count -ne 1) { throw "Expected one EFI system partition on the USB." }
+    $part = $parts[0]
+    $mount = $null
+    $attached = $false
+    try {
+        if ($part.DriveLetter) {
+            $root = "$($part.DriveLetter):\"
+        } else {
+            $mount = Join-Path $env:TEMP ("rush-read-" + [guid]::NewGuid())
+            New-Item -ItemType Directory -Path $mount -ErrorAction Stop | Out-Null
+            $root = $mount + '\'
+            Add-PartitionAccessPath -DiskNumber $number -PartitionNumber $part.PartitionNumber -AccessPath $root -ErrorAction Stop
+            $attached = $true
+        }
+        $arguments = @("tools\livedev-portable.py", "--recover", (Join-Path $root "."))
+        $digest = Read-Host "Paste the saved intent SHA-256 or press Enter for a local consistency check only"
+        if ($digest) { $arguments += @("--expect", $digest.Trim()) }
+        Invoke-Python @arguments
+        if ($LASTEXITCODE -ne 0) { throw "No verified export. Preserve this USB." }
+    } finally {
+        if ($attached) {
+            Remove-PartitionAccessPath -DiskNumber $number -PartitionNumber $part.PartitionNumber -AccessPath $root -ErrorAction Stop
+        }
+        if ($mount) { [IO.Directory]::Delete($mount) }
+    }
+}
+
 # --- Dispatch ----------------------------------------------------
-if ($Smart) {
+if ($Portable) {
+    Recover-Portable
+} elseif ($Smart) {
     Do-Smart
 } elseif ($Resume) {
     Do-Resume

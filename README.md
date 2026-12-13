@@ -25,6 +25,7 @@ explicitly enabled.
 
 | I want to… | Best starting point |
 | --- | --- |
+| Start on a fresh PC or recover a returned test USB | [Portable Windows and Linux testing](docs/livedev/portable.md) |
 | Try Rush in a VM or from USB | [LiveDev for Linux/macOS](#command-livedev-posix) or [Windows](#command-livedev-windows) |
 | Compare `optid` on my current Linux install | [Run the host benchmark](#command-host-benchmark) |
 | Understand the adaptive control loop | [What `optid` does](#what-optid-does) |

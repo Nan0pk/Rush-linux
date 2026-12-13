@@ -227,6 +227,20 @@ def detect_hardware(sys_root: Path | None = None) -> HardwareState:
 
     hw = HardwareState()
 
+    if sys_root is None and sys.platform == "win32":
+        # Windows has no sysfs. Unknown power status must remain ambiguous.
+        try:
+            status = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                 "$ErrorActionPreference='Stop'; @(Get-CimInstance Win32_Battery).Count"],
+                text=True, capture_output=True, check=True, timeout=15,
+            )
+            hw.battery_present = int(status.stdout.strip()) > 0
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        hw.kernel = platform.release()
+        return hw
+
     # Battery detection.
     for bat_name in ("BAT0", "BAT1", "BATT"):
         bat_dir = sys_base / "class" / "power_supply" / bat_name
@@ -788,7 +802,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if plan.ambiguities:
         print("\nrush-autopilot: ambiguities detected:", file=sys.stderr)
         for a in plan.ambiguities:
-            print(f"  ⚠ {a}", file=sys.stderr)
+            print(f"  [!] {a}", file=sys.stderr)
 
     return 0
 
