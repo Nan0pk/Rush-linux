@@ -185,16 +185,35 @@ names the schema version when a status carries no class at all.
 `EnergySource::detect()` prefers RAPL when `intel-rapl:0/energy_uj` is readable,
 which on current kernels means root-only. An arm run as a user would fall back
 to the battery charge counter while an arm run as root picked RAPL — two
-different counters, silently incomparable. `tools/phase-d-capture.sh` pins
+different counters, silently incomparable. In the default laptop profile,
+`tools/phase-d-capture.sh` pins
 `RUSHBENCH_ENERGY_SOURCE=battery` for both arms, and each transcript records the
 counter path so a verdict can assert the two match.
 
-For the same reason both arms must run **on battery**: the battery counter
+For the same reason both laptop arms must run **on battery**: the battery counter
 measures nothing while the charger holds the pack full, so an on-AC window would
 report a real-looking `0 W`. The preset refuses an on-AC run unless `--ac-ok` is
 given, and when it is, every energy-derived metric records
 `unsupported_here: energy: battery counter cannot measure a window on AC`
 instead of a zero.
+
+### Batteryless desktop capture
+
+Use `--desktop` on both Phase D arms for a batteryless desktop whose native
+baseline is already tuned balanced. Rebuild both binaries from the same commit
+first. The wrapper checks the system power supplies and reads the Intel RAPL
+package-0 counter as the graphical session user before changing services.
+Stop if access is unavailable. Keep the existing permissions and run the
+workload as an ordinary user. Other desktop configurations remain unsupported.
+
+This profile uses `--ac-ok` and pins `RUSHBENCH_ENERGY_SOURCE=rapl`. The
+transcript records the desktop profile, energy scope and counter path. The
+power source is `unknown` if mains cannot be confirmed. An unknown source
+cannot establish a verified AC run. Compare only matching counters on the
+same machine. Package energy excludes other system components and cannot
+establish whole-machine energy use or Criterion 3. Reject mixed profiles,
+unmeasured windows and mismatched counters in the verdict. Desktop nomination,
+real captures and independent review remain outstanding.
 
 ### The battery counter is not trustworthy at full charge
 
