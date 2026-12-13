@@ -20,12 +20,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
 
       - name: Test the feature-gated binary and CLI contract
         run: |
@@ -166,7 +169,15 @@ jobs:
           test "$result" = "exit-code"
           test "$exec_status" = "1"
           test "$restart_count" = "0"
-          ! grep -qF 'Scheduled restart job' /tmp/d0-non75.log
+          if grep -qF 'Scheduled restart job' /tmp/d0-non75.log; then
+            echo 'Unexpected supervised restart after non-75 exit' >&2
+            exit 1
+          else
+            case "$?" in
+              1) ;; # no matching restart event
+              *) echo 'Failed to inspect supervisor journal' >&2; exit 1 ;;
+            esac
+          fi
 
           {
             echo
@@ -184,7 +195,7 @@ jobs:
 
       - name: Upload the proof log
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capability-sealing-kernel-proof
           path: capability-sealing-kernel-proof.log

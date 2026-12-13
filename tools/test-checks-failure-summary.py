@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -86,4 +87,7 @@ def test_workflow_exposes_logical_checks_as_named_steps() -> None:
     assert "CI outcome index — failed named steps above are root causes" in linux
 
     dependencies = workflow.split("  dependencies:\n", 1)[1].split("  windows:\n", 1)[0]
-    assert "EmbarkStudios/cargo-deny-action@v2" in dependencies
+    assert re.search(
+        r"(?m)^ +uses: EmbarkStudios/cargo-deny-action@[0-9a-f]{40} +# v2[ \t]*$",
+        dependencies,
+    )
