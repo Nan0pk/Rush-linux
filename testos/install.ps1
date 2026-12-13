@@ -362,9 +362,11 @@ try {
 
     if ($ImageFile) {
         # ---- PATH A: user supplied a local file ------------------
-        if (-not (Test-Path $ImageFile)) {
+        if (-not (Test-Path -LiteralPath $ImageFile -PathType Leaf)) {
             Write-Err "The file specified with -ImageFile does not exist: $ImageFile"
         }
+        # Resolve once so .NET and native tools consume the same file after Set-Location.
+        $ImageFile = (Resolve-Path -LiteralPath $ImageFile -ErrorAction Stop).ProviderPath
         $localName = Split-Path $ImageFile -Leaf
         Write-Info "Using local file: $ImageFile"
 
