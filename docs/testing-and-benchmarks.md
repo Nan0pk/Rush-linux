@@ -26,7 +26,10 @@ Rust changes are also tested by the `Root Rust workspace` workflow with
 unprivileged lane and catches tests whose behavior changes when permission
 checks no longer fail naturally. The root run uses a separate Cargo target
 directory so it does not leave root-owned build artifacts in the normal
-workspace.
+workspace. The root and scheduled maintenance workflows pin their external
+actions to commits and disable persistent checkout credentials. Scheduled
+maintenance still runs the dependency advisory and external-link checks; it is
+not evidence that a product image or a real-hardware benchmark passed.
 
 ## Host Benchmark Harness
 
