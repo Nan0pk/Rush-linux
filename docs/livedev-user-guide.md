@@ -1,6 +1,9 @@
 # Rush LiveDev — User Guide
 
-> **Status:** skeleton (e2e phase). The LiveDev image has not yet been
+> **For current testing, use the [portable guide](livedev/portable.md).**
+> Check [download readiness](livedev/downloads.md) before preparing a USB.
+>
+> **Design preview.** The LiveDev image has not yet been
 > booted on real hardware. This guide describes the intended workflow.
 
 ## What is LiveDev?

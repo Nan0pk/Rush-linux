@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Ask a question
+  - name: Discuss ideas and general usage
     url: https://github.com/Nan0pk/Rush-linux/discussions
-    about: Ask questions about Rush Linux design, architecture, or usage in Discussions.
+    about: Share ideas and ask the community about Rush Linux.
   - name: Report a security vulnerability
     url: https://github.com/Nan0pk/Rush-linux/security/advisories/new
     about: Please report security vulnerabilities privately through GitHub Security Advisories.

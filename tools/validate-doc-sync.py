@@ -347,8 +347,8 @@ def check_optid_plan_activation(entries):
         and package_id not in {active_general, active_safety}
     )
     required_readme = [
-        f"| Active general repair | `{active_general}`",
-        f"| Active safety repair | `{active_safety}`",
+        f"| Active general repair | {by_id.get(active_general, {}).get('title')} (`{active_general}`,",
+        f"| Active safety repair | {by_id.get(active_safety, {}).get('title')} (`{active_safety}`,",
         "docs/architecture/optid-d2-amendment.md",
         "docs/plans/optid-package-status.toml",
     ]

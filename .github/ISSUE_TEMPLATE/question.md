@@ -1,27 +1,16 @@
 ---
-name: Question
-about: Ask about Rush Linux design, architecture, or usage
+name: Ask a technical question
+about: Get help with a specific command, configuration or documentation step
 title: "[question] "
 labels: type:question
 assignees: ""
 ---
 
-## Question
+## What are you trying to do?
 
-What would you like to know?
+Mention the operating system and the guide, launcher option or command you used.
 
-## Context
+## Where did you get stuck?
 
-What were you doing or reading when this question came up? This helps us
-give a more useful answer.
-
-## Related Documentation
-
-Did you check any of these already?
-
-- [ ] README.md
-- [ ] docs/architecture.md
-- [ ] docs/adaptive-engine.md
-- [ ] docs/kernel-policy.md
-- [ ] docs/decisions/ (ADRs)
-- [ ] Other: ___
+Include the step you tried and what you expected. Remove personal details,
+tokens and machine identifiers. Keep raw diagnostics private.
