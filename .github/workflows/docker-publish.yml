@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
 
       - name: Lowercase image name
-        run: echo "IMAGE_NAME_LOWER=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+        run: echo "IMAGE_NAME_LOWER=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
 
       - name: Log in to the Container registry
         if: github.event_name != 'pull_request'
