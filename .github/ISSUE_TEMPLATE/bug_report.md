@@ -1,68 +1,27 @@
 ---
-name: Bug Report
-about: Report a bug in Rush Linux
+name: Report a problem
+about: Windows or Linux testing, USB boot, power controls, builds or documentation
 title: "[bug] "
 labels: type:bug, needs-triage
 assignees: ""
 ---
 
-## Describe the Bug
+## What happened?
 
-A clear and concise description of what the bug is.
+What did you expect, and what happened instead? Include the shortest steps
+that reproduce the problem. If a safety check stopped you, leave it enabled.
 
-## Steps to Reproduce
+## Where did it happen?
 
-1. ...
-2. ...
-3. ...
+- Source ZIP, Git checkout or testOS release tag and version
+- Operating system, CPU family and laptop or desktop
+- Launcher option, command or documentation link
+- Last successful step and first error
+- For optid, mention dry-run or apply mode
+- For USB recovery, mention original or fresh PC
 
-## Expected Behavior
+## Optional excerpt
 
-What you expected to happen.
-
-## Actual Behavior
-
-What actually happened.
-
-## Environment
-
-- **Rush Linux version** (check `VERSION` file or `optctl status`):
-- **Kernel** (`uname -r`):
-- **Edition** (desktop / laptop / server / realtime-audio):
-- **Hardware** (CPU, laptop/desktop, battery present?):
-- **optid mode** (`optctl mode`):
-
-## Relevant Logs
-
-<details>
-<summary>optid status</summary>
-
-```
-Paste output of: optctl status
-```
-
-</details>
-
-<details>
-<summary>Decision log</summary>
-
-```
-Paste output of: optctl explain
-```
-
-</details>
-
-<details>
-<summary>Action log</summary>
-
-```
-Paste output of: optctl trace
-```
-
-</details>
-
-## Additional Context
-
-Add any other context about the problem here. If the bug is in a specific
-subsystem, mention which one (optid, optctl, packaging, kernel config,
-boot flow, etc.).
+Paste only the relevant redacted lines. Remove tokens, account names, serial
+numbers, addresses and personal paths. Keep private diagnostics and raw
+reports off public issues. Report vulnerabilities through the security policy.

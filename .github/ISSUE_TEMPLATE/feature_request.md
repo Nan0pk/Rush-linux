@@ -29,6 +29,7 @@ Check all that apply:
 - [ ] Boot / UKI / updates
 - [ ] Packaging / build system
 - [ ] Edition profiles
+- [ ] Windows launcher, Linux preview or USB recovery
 - [ ] Documentation
 - [ ] CI / testing
 - [ ] Other: ___

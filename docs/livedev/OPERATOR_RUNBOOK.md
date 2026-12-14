@@ -1,6 +1,8 @@
 # Rush LiveDev Operator Runbook
 
-For a Windows inventory or guided USB check, see [Testing from Windows](windows-validation.md).
+For a first run, use the [portable preview](portable.md) or the
+[Windows launcher](windows-validation.md). Check [USB readiness](downloads.md)
+before preparing a drive. The v0.7.0-beta.4 image lacks required metadata.
 
 ## Start here — pick a path
 
@@ -82,7 +84,10 @@ What `--run-vm` does, step by step:
 
 ### Path 2: `--auto` / `--resume` (USB-based, real hardware)
 
-The intended operator path is a single command on a clean workstation. The script clones or fetches the repo, runs mock verification, generates a plan, prepares a USB using the current testOS backend, and tells you when to boot. After the test machine reboots back to its host OS, the same script resumes: it copies results from the USB, validates them, and submits an evidence PR for maintainer review (no auto-merge).
+Preparation retrieves the repository, runs mock checks, creates a baseline
+plan and asks before erasing the selected USB. After the test, resume on the
+original machine with its saved checkpoint. Use [portable recovery](portable.md)
+on another computer. Review the results locally before opting into submission.
 
 #### Linux/macOS
 
@@ -142,7 +147,7 @@ After USB preparation, the script prints exact reboot instructions:
 1. Plug the USB into the test machine.
 2. Reboot. Enter the boot menu (F12, F8, F11, or Esc — vendor-dependent).
 3. Pick the USB from the boot menu.
-4. If it refuses to boot, disable Secure Boot in the BIOS (testOS UKIs are unsigned).
+4. If boot fails, stop. Leave Secure Boot unchanged. Use a compatible test PC for this unsigned image.
 5. testOS boots to a console menu. Type `0` for all benchmarks, or pick specific numbers.
 6. Press Esc at any time to abort early (partial results are saved).
 7. When tests finish, testOS syncs the USB and auto-reboots back to the host OS.

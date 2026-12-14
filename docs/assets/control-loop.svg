@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 730 275" role="img" aria-labelledby="title desc">
+  <title id="title">How optid makes a decision</title>
+  <desc id="desc">CPU pressure, temperature and power readings inform a workload policy. Dry runs log a proposal. Explicit apply mode checks limits, skips unsafe changes, and reports outcomes.</desc>
+  <rect width="730" height="275" rx="18" fill="#0e1623"/>
+  <g stroke="#66829f" stroke-width="2" fill="none">
+    <path d="M191 128H220m-7-6 7 6-7 6M412 128h25V71h32m-7-6 7 6-7 6M437 128v61h32m-7-6 7 6-7 6"/>
+    <path d="M586 235v17H107v-62m-6 7 6-7 6 7" stroke-dasharray="5 5"/>
+  </g>
+  <g stroke="#354e69" fill="#17283b">
+    <rect x="21" y="70" width="170" height="116" rx="11"/>
+    <rect x="224" y="70" width="188" height="116" rx="11"/>
+    <rect x="474" y="21" width="235" height="99" rx="11" fill="#103532" stroke="#277a71"/>
+    <rect x="474" y="139" width="235" height="96" rx="11" fill="#332a25" stroke="#8e6739"/>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif" fill="#eaf2fc" font-size="17">
+    <g font-size="14" font-weight="bold" letter-spacing="1" fill="#89befe">
+      <text x="36" y="98">01  OBSERVE</text><text x="240" y="98">02  DECIDE</text>
+      <text x="491" y="50" fill="#74e4ce">DRY RUN</text>
+      <text x="491" y="167" fill="#ffcb89">EXPLICIT APPLY</text>
+    </g>
+    <text x="36" y="131">CPU pressure</text><text x="36" y="157">Heat and power</text>
+    <text x="240" y="131">Classify workload</text><text x="240" y="157">Choose policy</text>
+    <text x="491" y="79">Log the proposal</text><text x="491" y="102">No hardware writes</text>
+    <text x="491" y="195">Check limits</text><text x="491" y="218">Apply or skip changes</text>
+    <text x="206" y="233" fill="#abc1da" font-size="15">Observe the next interval</text>
+  </g>
+</svg>

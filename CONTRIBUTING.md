@@ -1,14 +1,17 @@
 # Contributing to Rush Linux
 
-Welcome! We're glad you're here.
+## First contribution
 
-Rush Linux is a source-built Linux distribution centered on `optid`, a runtime
-optimizer that makes adaptive, explainable policy decisions for responsiveness,
-battery life, thermals, and resource utilization.
-
-This guide will help you make your first contribution — and many after that.
-
----
+- **Test a PC.** [Preview hardware and pending tests](docs/livedev/portable.md)
+  without writing a USB. [Check image readiness](docs/livedev/downloads.md)
+  before attempting a physical run.
+- **Report a problem.** [Choose an issue template](https://github.com/Nan0pk/Rush-linux/issues/new/choose)
+  and include the failing step, platform and version. Redact identifiers and
+  credentials. Use the [security policy](SECURITY.md) for vulnerabilities.
+- **Change code or documentation.** Check [current work](docs/plans/current-work.md)
+  and open pull requests before starting. If you edit front-page commands,
+  update [the manifest](docs/frontpage/project.toml) and regenerate the README
+  with `python3 tools/render-frontpage.py --write`.
 
 ## Ways to Contribute
 

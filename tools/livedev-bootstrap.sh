@@ -251,6 +251,12 @@ ensure_repo() {
     cd "$REPO_DIR"
 }
 
+# Show identity and prompts immediately, including prompts with no newline.
+# The calling shell captures stdout for the verified identity markers.
+stream_installer() {
+    sudo bash testos/install.sh "$@" 2>&1 | tee >(cat >&2)
+}
+
 # --- AUTO MODE --------------------------------------------------------------
 do_auto() {
     log "=== Rush LiveDev — one-command USB workflow (--auto) ==="
@@ -383,13 +389,10 @@ do_auto() {
     else
         local _install_out=""
         if [[ -n "$DEVICE" ]]; then
-            _install_out="$(sudo bash testos/install.sh "$DEVICE" 2>&1)" || \
-                { printf '%s\n' "$_install_out"; die "testOS install failed."; }
+            _install_out="$(stream_installer "$DEVICE")" || die "testOS install failed."
         else
-            _install_out="$(sudo bash testos/install.sh 2>&1)" || \
-                { printf '%s\n' "$_install_out"; die "testOS install failed."; }
+            _install_out="$(stream_installer)" || die "testOS install failed."
         fi
-        printf '%s\n' "$_install_out"
         ok "USB prepared."
 
         # Step 3b: Generate and install run-intent.json + plan.json to the
@@ -465,8 +468,8 @@ print_boot_instructions() {
 
     3. Pick the USB from the boot menu.
 
-    4. If it refuses to boot, disable Secure Boot in the BIOS.
-       (testOS UKIs are unsigned for now.)
+    4. If boot fails, stop. Leave Secure Boot unchanged.
+       Use a compatible test PC for the unsigned image.
 
     5. testOS boots to a console menu:
          - Type 0 for "Run all benchmarks".

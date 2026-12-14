@@ -110,22 +110,21 @@ def _status_lines() -> list[str]:
     stage = str(manifest.get("project", {}).get("stage", "")).strip()
 
     lines = [
-        "## Repository status",
+        "## Engineering status",
         "",
-        "This table is generated from the repository's canonical version, build, "
-        "and work-state files.",
+        "Generated from the version file, build profiles and package ledger.",
         "",
         "| Item | Current state |",
         "| --- | --- |",
         f"| Project stage | {stage} |",
         f"| Version | `{version}` |",
         (
-            f"| Active general repair | `{general_id}` — "
-            f"{by_id[general_id]['title']} (`{by_id[general_id]['status']}`) |"
+            "| Active general repair | "
+            f"{by_id[general_id]['title']} (`{general_id}`, `{by_id[general_id]['status']}`) |"
         ),
         (
-            f"| Active safety repair | `{safety_id}` — "
-            f"{by_id[safety_id]['title']} (`{by_id[safety_id]['status']}`) |"
+            "| Active safety repair | "
+            f"{by_id[safety_id]['title']} (`{safety_id}`, `{by_id[safety_id]['status']}`) |"
         ),
     ]
     if incomplete:
@@ -143,8 +142,8 @@ def _status_lines() -> list[str]:
                 + " |"
             ),
             (
-                f"| Safety architecture | "
-                f"[D2 fail-passive]({links['architecture']}) |"
+                "| Safety architecture | "
+                f"[Fail-passive design]({links['architecture']}) |"
             ),
             (
                 f"| Canonical work state | "
@@ -158,62 +157,102 @@ def _status_lines() -> list[str]:
 def render_section() -> str:
     manifest = _manifest()
     commands = manifest["command"]
-    quickstart = next(
-        (item for item in commands if item["id"] == "livedev-posix"),
-        None,
-    )
-    if quickstart is None:
-        raise FrontpageError("front-page manifest must define livedev-posix")
-
+    links = manifest["links"]
+    by_id = {item["id"]: item for item in commands}
+    if not {"preview-linux", "livedev-posix", "livedev-windows"} <= by_id.keys():
+        raise FrontpageError("missing a required LiveDev entry point")
+    preview = by_id["preview-linux"]
     lines = [
-        f'<a id="command-{quickstart["id"]}"></a>',
-        "## Rush LiveDev quick start",
+        "## Start with Rush LiveDev",
         "",
-        f"**Environment:** {quickstart['platform']}",
+        f"[**Windows**](#windows) · [**Linux**](#command-preview-linux) · "
+        f"[**Downloads**]({links['releases']}) · [**Contribute**]({links['contribute']})",
         "",
-        f"```{quickstart['language']}",
-        str(quickstart["command"]),
+        "Both previews run without administrator access, a USB drive or a reboot.",
+        "",
+        "> **USB preparation is blocked for [testOS v0.7.0-beta.4]"
+        "(https://github.com/Nan0pk/Rush-linux/releases/tag/v0.7.0-beta.4).** "
+        "The image lacks `testos-image-commit.txt` and `testos-version.txt`. "
+        "Keep verification enabled. The source ZIP below is for the tools.",
+        "",
+        "### Windows",
+        "",
+        "1. [Download the source ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip) "
+        "and choose **Extract All**.",
+        f"2. Open `{links['launcher']}` and press **Enter** for the offline inventory. "
+        "No Git or Python required.",
+        "3. Open `%LOCALAPPDATA%\\Rush\\Reports` to review your JSON. "
+        "For a test plan, run the launcher again and choose **6** with Git and Python 3.11+.",
+        "",
+        f'<a id="command-{preview["id"]}"></a>',
+        "### Linux",
+        "",
+        f"Requires {preview['platform']}.",
+        "",
+        "```sh",
+        preview["command"],
         "```",
         "",
-        str(quickstart["note"]),
+        preview["note"],
+        "",
+        f"[Recover results on another PC]({links['portable']}) · "
+        f"[Windows menu guide]({links['windows']}) · "
+        "[Advanced bootstrap](#command-livedev-posix) · "
+        "[Review the script](tools/livedev-bootstrap.sh)",
+        "",
+        "## How Rush adapts",
+        "",
+        "A video call and a background build can compete for CPU time. "
+        "The `optid` daemon classifies the workload and explains which settings "
+        "it would change. In dry-run mode it logs that decision without applying it.",
+        "",
+        "![CPU pressure, power and thermal readings inform workload classification. "
+        "Dry runs log proposals. Explicit apply mode checks limits before writing and "
+        "records the outcome.](docs/assets/control-loop.svg)",
+        "",
+        "## What you can test",
+        "",
+        "| Task | What to expect |",
+        "| --- | --- |",
+        "| Hardware inventory | Local report of the machine running the preview. |",
+        "| Baseline planning | Lists proposed tests. No benchmark runs during preview. |",
+        "| USB recovery | Checks returned files and exports a local ZIP. "
+        "A saved intent digest adds an independent check. |",
+        "| Hardware control | Experimental. Use a dedicated test machine for `--apply`. |",
+        "",
+        "### Performance and battery evidence",
+        "",
+        "The project still needs verified mixed-load comparisons on two machines "
+        "and battery measurements on a laptop. A successful build or VM boot "
+        "does not establish a performance gain.",
+        "",
+        "[Measurement method](docs/testing-and-benchmarks.md) · "
+        "[Hardware support](docs/hardware-support.md) · [Roadmap](ROADMAP.md)",
+        "",
+        "## Advanced commands",
+        "",
+        "Use a trusted checkout. Review scripts before running them with elevated privileges. "
+        "The current USB boot backend is testOS.",
         "",
     ]
+    advanced = [item for item in commands if item != preview]
+    lines.append(" · ".join(f"[{item['title']}](#command-{item['id']})" for item in advanced))
+    for item in advanced:
+        lines.extend([
+            "",
+            f'<a id="command-{item["id"]}"></a>',
+            f"### {item['title']}",
+            "",
+            f"**{item['platform']}**",
+            "",
+            item["note"],
+            "",
+            f"```{item['language']}",
+            str(item["command"]),
+            "```",
+        ])
+    lines.append("")
     lines.extend(_status_lines())
-    lines.extend(
-        [
-            "",
-            "## Choose a command",
-            "",
-            "Pick the goal that matches what you want to do. Detailed options stay "
-            "in the linked runbooks.",
-            "",
-            "| Goal | Environment |",
-            "| --- | --- |",
-        ]
-    )
-    for item in commands:
-        lines.append(
-            f"| [{item['title']}](#command-{item['id']}) | {item['platform']} |"
-        )
-    lines.extend(["", "## Other command details"])
-    for item in commands:
-        if item["id"] == quickstart["id"]:
-            continue
-        lines.extend(
-            [
-                "",
-                f'<a id="command-{item["id"]}"></a>',
-                f"### {item['title']}",
-                "",
-                f"**Environment:** {item['platform']}",
-                "",
-                f"```{item['language']}",
-                str(item["command"]),
-                "```",
-                "",
-                str(item["note"]),
-            ]
-        )
     return "\n".join(lines).rstrip() + "\n"
 
 

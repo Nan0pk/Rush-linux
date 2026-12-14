@@ -13,7 +13,7 @@
 #      decompresses it, verifies SHA256SUMS.
 #   3. Auto-detects the USB stick if no device is specified.
 #   4. Refuses the host root disk and disks smaller than the image.
-#   5. Auto-unmounts mounted USB partitions, asks for confirmation, writes with dd.
+#   5. Asks for confirmation, unmounts USB partitions and writes with dd.
 #
 # Supported platforms:
 #   - Linux x86_64 (uses the prebuilt testos-launcher binary)
@@ -51,12 +51,13 @@ warn() { echo "${AMBER}[!] ${RESET}$*" >&2; }
 die()  { echo "${RED}[X] ${RESET}$*" >&2; exit 1; }
 
 read_tty() {
-    local prompt="$1" var="$2"
+    local prompt="$1" var="$2" response
     if [[ -r /dev/tty ]]; then
-        read -r -p "$prompt" "$var" </dev/tty
+        read -r -p "$prompt" response </dev/tty
     else
-        read -r -p "$prompt" "$var"
+        read -r -p "$prompt" response
     fi
+    printf -v "$var" '%s' "$response"
 }
 
 # --- Cache + transcript logging --------------------------------------------
@@ -419,25 +420,19 @@ select_usb_device() {
         lsblk -b -d -o NAME,SIZE,RM,TRAN,MODEL,VENDOR 2>/dev/null || lsblk
         die "Plug in a USB stick and re-run, or pass /dev/sdX explicitly."
     fi
-    if [[ ${#usb_lines[@]} -eq 1 ]]; then
-        eval "${usb_lines[0]}"
-        DEVICE="/dev/${NAME}"
-        ok "Found 1 USB disk: ${DEVICE} (${SIZE} bytes, ${VENDOR:-} ${MODEL:-})"
-        return
+    # Display lsblk metadata as data. Only extract the kernel disk name.
+    local choice=1 i selected
+    if [[ ${#usb_lines[@]} -gt 1 ]]; then
+        echo "Multiple USB disks found:"
+        for i in "${!usb_lines[@]}"; do
+            printf '  [%d] %s\n' "$((i+1))" "${usb_lines[$i]}"
+        done
+        read_tty "Select a USB disk by number (1-${#usb_lines[@]}): " choice
+        [[ "$choice" =~ ^[1-9][0-9]*$ && "$choice" -le ${#usb_lines[@]} ]] || die "Invalid selection: $choice"
     fi
-    echo
-    echo "Multiple USB disks found:"
-    local i line
-    for i in "${!usb_lines[@]}"; do
-        eval "${usb_lines[$i]}"
-        printf '  [%d] /dev/%s  %s bytes  %s %s\n' "$((i+1))" "$NAME" "$SIZE" "${VENDOR:-}" "${MODEL:-}"
-    done
-    echo
-    local choice
-    read_tty "Select a USB disk by number (1-${#usb_lines[@]}): " choice
-    [[ "$choice" =~ ^[0-9]+$ && "$choice" -ge 1 && "$choice" -le ${#usb_lines[@]} ]] || die "Invalid selection: $choice"
-    eval "${usb_lines[$((choice-1))]}"
-    DEVICE="/dev/${NAME}"
+    selected="${usb_lines[$((choice-1))]}"
+    [[ "$selected" =~ ^NAME=\"([a-zA-Z0-9._+-]+)\"[[:space:]] ]] || die "Invalid disk name from lsblk."
+    DEVICE="/dev/${BASH_REMATCH[1]}"
     log "Selected ${DEVICE}"
 }
 
@@ -547,7 +542,7 @@ echo
 echo "  1. Plug the USB into the test machine."
 echo "  2. Reboot. Enter the boot menu (F12, F8, F11, or Esc -- depends on vendor)."
 echo "  3. Pick the USB from the list."
-echo "  4. (If it refuses to boot) Disable Secure Boot -- testOS UKIs are unsigned for now."
+echo "  4. If boot fails, stop. Leave Secure Boot unchanged and use a compatible test PC."
 echo "  5. testOS boots, shows a menu of benchmarks."
 echo "  6. Pick 'Run all' (0) or specific test numbers. Press Esc to abort."
 echo "  7. When done, testOS syncs the USB and reboots back to the host OS."

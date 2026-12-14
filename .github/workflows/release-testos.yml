@@ -514,7 +514,11 @@ jobs:
           body: |
             ## testOS ${{ steps.reltag.outputs.version }}
 
-            Prebuilt testOS image for USB benchmarking. See `install.sh` (Linux/macOS) or `install.ps1` (Windows) in the repo to flash this to a USB stick.
+            This prerelease boots a temporary benchmark environment on compatible x86-64 hardware.
+
+            **Start with the [Windows and Linux guide](https://github.com/Nan0pk/Rush-linux/blob/main/docs/livedev/portable.md).** The guided workflow checks `SHA256SUMS`, `testos-image-commit.txt` and `testos-version.txt` before preparing the run. Stop if verification fails. Writing the image erases the selected USB.
+
+            The source archives contain code. Use the local preview for inventory without a USB. A VM smoke test does not verify physical performance or battery life.
 
             **Mock build:** ${{ github.event.inputs.mock == 'true' }}
 

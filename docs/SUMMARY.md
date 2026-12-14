@@ -1,8 +1,9 @@
 # Documentation
 
-Start on the [README](../README.md) for practical commands and current
-repository status. This page points to maintained detail without presenting
-historical plans as active work.
+- [Start here](start.md)
+- [Downloads and USB readiness](livedev/downloads.md)
+- [Windows launcher](livedev/windows-validation.md)
+- [Fresh PC and portable recovery](livedev/portable.md)
 
 ## Use and build Rush
 

@@ -134,3 +134,111 @@ def test_docs_impact_accepts_user_change_with_docs(monkeypatch):
         lambda base, head: ["tools/rush-livedev-runner", "README.md"],
     )
     assert docs_impact.check("HEAD", "HEAD")[0] == 0
+
+
+def test_low_privilege_routes_before_advanced_commands():
+    readme = frontpage.render_section()
+    first, advanced = readme.split("## Advanced commands")
+    assert "tools/livedev-windows.cmd" in first
+    assert "tools/livedev-portable.py" in first
+    assert all(word not in first for word in ("sudo ", "ExecutionPolicy", "as Administrator"))
+    assert "bash tools/rush-host-bench.sh --help" in advanced
+    assert not re.search(r"curl[^\n]*\|\s*sudo", readme)
+    assert readme.index("## Engineering status") > readme.index("## What you can test")
+    launcher = (TOOLS / "livedev-windows.ps1").read_text()
+    for key, mode in (("1", "Quick"), ("4", "Results"), ("5", "Portable"), ("6", "Preview")):
+        assert f"'{key}' {{'{mode}'}}" in launcher
+    assert "choose **6**" in first
+
+
+def test_download_guidance_and_book_navigation():
+    docs = ROOT / "docs"
+    summary = (docs / "SUMMARY.md").read_text()
+    assert re.findall(r"^- .*?\((.*?)\)", summary, re.MULTILINE)[0] == "start.md"
+    for page in ("start.md", "livedev/downloads.md", "livedev/portable.md", "livedev/windows-validation.md"):
+        assert f"({page})" in summary
+        assert (docs / page).is_file()
+    for path in (frontpage.README_PATH, docs / "livedev/downloads.md",
+                 ROOT / ".github/workflows/release-testos.yml"):
+        content = path.read_text(encoding="utf-8")
+        for required in ("testos-image-commit.txt", "testos-version.txt"):
+            assert required in content
+    assert "v0.7.0-beta.4" in (docs / "livedev/downloads.md").read_text()
+    for page in (frontpage.README_PATH, docs / "start.md"):
+        for url in re.findall(r"!?\[.*?\]\(([^)]+)\)", page.read_text(encoding="utf-8")):
+            if not url.startswith(("https://", "#")):
+                assert (page.parent / url.split("#")[0]).is_file(), url
+
+
+def test_boot_instructions_preserve_secure_boot():
+    for path in ("testos/install.sh", "tools/livedev-bootstrap.sh", "docs/livedev/OPERATOR_RUNBOOK.md"):
+        text = (ROOT / path).read_text(encoding="utf-8").lower()
+        assert "disable secure boot" not in text
+        assert "leave secure boot unchanged" in text
+
+
+def test_installer_streams_before_input_and_retains_status():
+    import select
+    import subprocess
+
+    if sys.platform != "linux":
+        return
+    bootstrap = (TOOLS / "livedev-bootstrap.sh").read_text()
+    fn = bootstrap.split("stream_installer() {", 1)[1].split("\n}", 1)[0]
+    script = """set -eo pipefail
+sudo() {
+    printf 'USB identity / confirm? '
+    read -r answer
+    if [[ $answer != yes ]]; then return 9; fi
+    echo TESTOS_USB_DEVICE
+}
+stream_installer() {
+""" + fn + """
+}
+output="$(stream_installer)"
+echo "$output"
+"""
+    for reply, status in ((b"no\n", 9), (b"yes\n", 0)):
+        with subprocess.Popen(
+            ["bash", "-c", script], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        ) as child:
+            try:
+                assert select.select([child.stderr], [], [], 5)[0]
+                assert child.stderr.read1(100) == b"USB identity / confirm? "
+                stdout, _ = child.communicate(reply, timeout=5)
+                assert child.returncode == status
+                assert (b"TESTOS_USB_DEVICE" in stdout) == (status == 0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+
+
+def test_disk_selection_only_uses_kernel_name():
+    import subprocess
+
+    if sys.platform != "linux":
+        return
+    installer = (ROOT / "testos/install.sh").read_text()
+    fn = installer.split("select_usb_device() {", 1)[1].split("\n}", 1)[0]
+    script = """set -eu
+die() { exit 7; }
+log() { :; }
+lsblk() { printf '%s\\n' "$ROWS"; }
+read_tty() { printf -v "$2" '%s' "$PICK"; }
+select_usb_device() {
+""" + fn + """
+}
+ROWS='NAME="sdb" SIZE="1024" RM="1" TRAN="usb" MODEL="Test drive" VENDOR="Demo"'
+select_usb_device
+[[ $DEVICE == /dev/sdb ]]
+ROWS+=$'\\nNAME="sdc" SIZE="2048" RM="1" TRAN="usb" MODEL="Second" VENDOR="Test"'
+PICK=2
+select_usb_device
+[[ $DEVICE == /dev/sdc ]]
+PICK=0
+if (select_usb_device); then exit 2; fi
+ROWS='NAME="../bad" RM="1" TRAN="usb"'
+if (select_usb_device); then exit 3; fi
+"""
+    subprocess.run(["bash", "-c", script], check=True, timeout=5)

@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # tools/rush-host-bench.sh — ONE-COMMAND host benchmark + submit.
 #
-# Designed to be curl-piped from the README:
+# Start with a trusted checkout and inspect the script before elevation.
+# A full run stops power services and exercises experimental hardware writes.
+# Display this help without starting a benchmark:
 #
-#   curl -fsSL https://rush-linux.org/host-bench.sh | bash
+#   bash tools/rush-host-bench.sh --help
 #
-# or run from a clone:
+# On a dedicated test machine, after reviewing the changes:
 #
-#   bash tools/rush-host-bench.sh
-#   bash tools/rush-host-bench.sh --submit
-#   bash tools/rush-host-bench.sh --tag custom-tag --battery-only
+#   sudo bash tools/rush-host-bench.sh
+#   sudo bash tools/rush-host-bench.sh --tag custom-tag --battery-only
 #
 # What it does (in order):
 #   1. Checks prerequisites (cargo, cyclictest, bc, root). Offers to install
@@ -42,7 +43,6 @@
 set -euo pipefail
 
 REPO_URL="https://github.com/Nan0pk/Rush-linux.git"
-REPO_HOST="Nan0pk/Rush-linux"
 
 # --- Defaults ---------------------------------------------------------------
 SUBMIT=0
@@ -120,15 +120,14 @@ cd "$REPO_ROOT"
 
 # --- Package detection & install offer --------------------------------------
 install_pkgs() {
-    local pkgs="$1"
     if command -v dnf >/dev/null 2>&1; then
-        dnf install -y $pkgs
+        dnf install -y "$@"
     elif command -v apt-get >/dev/null 2>&1; then
-        apt-get update -y && apt-get install -y $pkgs
+        apt-get update -y && apt-get install -y "$@"
     elif command -v pacman >/dev/null 2>&1; then
-        pacman -Sy --noconfirm $pkgs
+        pacman -Sy --noconfirm "$@"
     else
-        err "unrecognized package manager; install [$pkgs] manually and rerun."
+        err "unrecognized package manager; install [$*] manually and rerun."
         exit 2
     fi
 }
@@ -144,7 +143,7 @@ for tool in cargo cyclictest bc git; do
                 elif command -v pacman >/dev/null 2>&1; then MISSING_PKGS+=("rt-tests")
                 else MISSING_PKGS+=("rt-tests"); fi
                 ;;
-            cargo) MISSING_PKGS+=("rustc cargo") ;;
+            cargo) MISSING_PKGS+=("rustc" "cargo") ;;
             *) MISSING_PKGS+=("$tool") ;;
         esac
     fi
@@ -155,7 +154,7 @@ if [[ ${#MISSING_PKGS[@]} -gt 0 ]]; then
     if [[ -t 0 ]]; then
         read -r -p "  Install them now? (requires root) [y/N] " YN
         if [[ "$YN" =~ ^[Yy] ]]; then
-            install_pkgs "$PKGLIST"
+            install_pkgs "${MISSING_PKGS[@]}"
         else
             err "aborting — install $PKGLIST and rerun."
             exit 2
