@@ -147,7 +147,7 @@ After USB preparation, the script prints exact reboot instructions:
 1. Plug the USB into the test machine.
 2. Reboot. Enter the boot menu (F12, F8, F11, or Esc — vendor-dependent).
 3. Pick the USB from the boot menu.
-4. If it refuses to boot, disable Secure Boot in the BIOS (testOS UKIs are unsigned).
+4. If boot fails, stop. Leave Secure Boot unchanged. Use a compatible test PC for this unsigned image.
 5. testOS boots to a console menu. Type `0` for all benchmarks, or pick specific numbers.
 6. Press Esc at any time to abort early (partial results are saved).
 7. When tests finish, testOS syncs the USB and auto-reboots back to the host OS.

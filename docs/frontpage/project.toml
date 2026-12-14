@@ -19,7 +19,7 @@ platform = "Linux / macOS"
 language = "sh"
 command = "curl -fsSL https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livedev-bootstrap.sh -o livedev-bootstrap.sh && bash livedev-bootstrap.sh"
 targets = ["tools/livedev-bootstrap.sh"]
-note = "Review the downloaded script first. Smart mode can select a VM, result collection or USB preparation. USB preparation erases the selected drive after confirmation."
+note = "Before running the one-liner, [review the script](tools/livedev-bootstrap.sh). Smart mode can select a VM, result collection or USB preparation. USB preparation erases the selected drive after confirmation."
 
 [[command]]
 id = "livedev-windows"
@@ -28,7 +28,7 @@ platform = "Windows PowerShell (Administrator)"
 language = "powershell"
 command = "curl.exe -fL -o livedev-bootstrap.ps1 https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livedev-bootstrap.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; powershell -ExecutionPolicy Bypass -File .\\livedev-bootstrap.ps1"
 targets = ["tools/livedev-bootstrap.ps1"]
-note = "Review the script before running as Administrator. Use the Windows launcher above for a standard-user preview. This advanced path can offer to erase a USB."
+note = "Before running as Administrator, [review the script](tools/livedev-bootstrap.ps1). Use the Windows launcher above for a standard-user preview. This advanced path can offer to erase a USB."
 
 [[command]]
 id = "host-benchmark"

@@ -168,3 +168,77 @@ def test_download_guidance_and_book_navigation():
         for url in re.findall(r"!?\[.*?\]\(([^)]+)\)", page.read_text(encoding="utf-8")):
             if not url.startswith(("https://", "#")):
                 assert (page.parent / url.split("#")[0]).is_file(), url
+
+
+def test_boot_instructions_preserve_secure_boot():
+    for path in ("testos/install.sh", "tools/livedev-bootstrap.sh", "docs/livedev/OPERATOR_RUNBOOK.md"):
+        text = (ROOT / path).read_text(encoding="utf-8").lower()
+        assert "disable secure boot" not in text
+        assert "leave secure boot unchanged" in text
+
+
+def test_installer_streams_before_input_and_retains_status():
+    import select
+    import subprocess
+
+    if sys.platform != "linux":
+        return
+    bootstrap = (TOOLS / "livedev-bootstrap.sh").read_text()
+    fn = bootstrap.split("stream_installer() {", 1)[1].split("\n}", 1)[0]
+    script = """set -eo pipefail
+sudo() {
+    printf 'USB identity / confirm? '
+    read -r answer
+    if [[ $answer != yes ]]; then return 9; fi
+    echo TESTOS_USB_DEVICE
+}
+stream_installer() {
+""" + fn + """
+}
+output="$(stream_installer)"
+echo "$output"
+"""
+    for reply, status in ((b"no\n", 9), (b"yes\n", 0)):
+        with subprocess.Popen(
+            ["bash", "-c", script], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        ) as child:
+            try:
+                assert select.select([child.stderr], [], [], 5)[0]
+                assert child.stderr.read1(100) == b"USB identity / confirm? "
+                stdout, _ = child.communicate(reply, timeout=5)
+                assert child.returncode == status
+                assert (b"TESTOS_USB_DEVICE" in stdout) == (status == 0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+
+
+def test_disk_selection_only_uses_kernel_name():
+    import subprocess
+
+    if sys.platform != "linux":
+        return
+    installer = (ROOT / "testos/install.sh").read_text()
+    fn = installer.split("select_usb_device() {", 1)[1].split("\n}", 1)[0]
+    script = """set -eu
+die() { exit 7; }
+log() { :; }
+lsblk() { printf '%s\\n' "$ROWS"; }
+read_tty() { printf -v "$2" '%s' "$PICK"; }
+select_usb_device() {
+""" + fn + """
+}
+ROWS='NAME="sdb" SIZE="1024" RM="1" TRAN="usb" MODEL="Test drive" VENDOR="Demo"'
+select_usb_device
+[[ $DEVICE == /dev/sdb ]]
+ROWS+=$'\\nNAME="sdc" SIZE="2048" RM="1" TRAN="usb" MODEL="Second" VENDOR="Test"'
+PICK=2
+select_usb_device
+[[ $DEVICE == /dev/sdc ]]
+PICK=0
+if (select_usb_device); then exit 2; fi
+ROWS='NAME="../bad" RM="1" TRAN="usb"'
+if (select_usb_device); then exit 3; fi
+"""
+    subprocess.run(["bash", "-c", script], check=True, timeout=5)

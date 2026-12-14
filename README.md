@@ -75,7 +75,7 @@ Use a trusted checkout. Review scripts before running them with elevated privile
 
 **Linux / macOS**
 
-Review the downloaded script first. Smart mode can select a VM, result collection or USB preparation. USB preparation erases the selected drive after confirmation.
+Before running the one-liner, [review the script](tools/livedev-bootstrap.sh). Smart mode can select a VM, result collection or USB preparation. USB preparation erases the selected drive after confirmation.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livedev-bootstrap.sh -o livedev-bootstrap.sh && bash livedev-bootstrap.sh
@@ -86,7 +86,7 @@ curl -fsSL https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livede
 
 **Windows PowerShell (Administrator)**
 
-Review the script before running as Administrator. Use the Windows launcher above for a standard-user preview. This advanced path can offer to erase a USB.
+Before running as Administrator, [review the script](tools/livedev-bootstrap.ps1). Use the Windows launcher above for a standard-user preview. This advanced path can offer to erase a USB.
 
 ```powershell
 curl.exe -fL -o livedev-bootstrap.ps1 https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livedev-bootstrap.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; powershell -ExecutionPolicy Bypass -File .\livedev-bootstrap.ps1
