@@ -505,11 +505,11 @@ is unlocked, no implementation is claimed, and no release evidence is added.
 - systemd documentation, **systemd.resource-control**:
   <https://www.freedesktop.org/software/systemd/man/systemd.resource-control.html>
 - QEMU documentation, **Record/replay**:
-  <https://qemu.readthedocs.io/en/v8.2.10/system/replay.html>
+  <https://qemu.readthedocs.io/en/stable-10.2/system/replay.html>
 - QEMU documentation, **TCG instruction counting**:
-  <https://qemu.readthedocs.io/en/v8.2.10/devel/tcg-icount.html>
+  <https://qemu.readthedocs.io/en/stable-10.2/devel/tcg-icount.html>
 - QEMU documentation, **Virtual CPU hotplug**:
-  <https://qemu.readthedocs.io/en/v8.2.10/system/cpu-hotplug.html>
+  <https://qemu.readthedocs.io/en/stable-10.2/system/cpu-hotplug.html>
 - gem5 documentation, **x86 full-system tutorial**:
   <https://www.gem5.org/documentation/gem5-stdlib/x86-full-system-tutorial>
 - gem5 documentation, **Power and thermal model**:

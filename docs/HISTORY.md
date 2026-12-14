@@ -84,7 +84,7 @@ Eleven commits on the first day set every pattern that followed:
 - [`ad39fa6`](https://github.com/Nan0pk/Rush-linux/commit/ad39fa6) — the v1
   release plan and [release/milestones.toml](../release/milestones.toml) gates
   (VERSION = `0.1.0-alpha.0`), plus the first ADRs
-  ([`2d98c2`](https://github.com/Nan0pk/Rush-linux/commit/2d98c2)):
+  ([`2d984c2`](https://github.com/Nan0pk/Rush-linux/commit/2d984c28b227e1d29a7ffed1643caa7ac0ef7ae1)):
   systemd/cgroup-v2, Wayland/PipeWire, UKI-first boot, optid as policy owner.
 - [`ba23f10`](https://github.com/Nan0pk/Rush-linux/commit/ba23f10) (May 31) —
   the **graphify knowledge graph** experiment begins, an early AI-context

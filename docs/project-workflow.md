@@ -122,6 +122,13 @@ workflow plumbing may carry the `docs-not-needed` label. PR Gate passes that
 label only to the documentation-impact check; it does not bypass workflow
 safety, Actionlint, dependency policy, tests, evidence checks, or independent review.
 
+The current-work consistency check uses pinned action commits and does not
+persist checkout credentials. Its pull-request runs cancel superseded runs. The
+separate pull-request labeler also pins its action and cancels superseded runs;
+it retains pull-request write access because applying labels requires it, and it
+does not check out or run pull-request code. These descriptions apply to these
+two workflows, not every workflow in the repository.
+
 External-link scanning and newly published dependency advisories run on a
 schedule. They remain visible, but an unreliable website does not block an
 unrelated pull request.
