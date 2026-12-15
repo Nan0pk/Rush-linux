@@ -139,7 +139,8 @@ def test_docs_impact_accepts_user_change_with_docs(monkeypatch):
 def test_low_privilege_routes_before_advanced_commands():
     readme = frontpage.render_section()
     first, advanced = readme.split("## Advanced commands")
-    assert "tools/livedev-windows.cmd" in first
+    assert "tools/livedev-windows.cmd" in advanced
+    assert "livedev-windows.ps1" in first and "-Mode Quick" in first
     assert "tools/livedev-portable.py" in first
     assert all(word not in first for word in ("sudo ", "ExecutionPolicy", "as Administrator"))
     assert "bash tools/rush-host-bench.sh --help" in advanced
@@ -148,7 +149,7 @@ def test_low_privilege_routes_before_advanced_commands():
     launcher = (TOOLS / "livedev-windows.ps1").read_text()
     for key, mode in (("1", "Quick"), ("4", "Results"), ("5", "Portable"), ("6", "Preview")):
         assert f"'{key}' {{'{mode}'}}" in launcher
-    assert "choose **6**" in first
+    assert "choose **6**" in advanced and "choose **6**" not in first
 
 
 def test_download_guidance_and_book_navigation():
@@ -249,7 +250,7 @@ def test_first_visit_instructions_match_real_reports():
     preview, details = page.split("<details>", 1)
     assert "## Advanced commands" in details and details.rstrip().endswith("</details>")
     for path, markers in (
-        ("livedev-windows.ps1", ("Quick Windows inventory", r"%LOCALAPPDATA%\Rush\Reports")),
+        ("livedev-windows.ps1", ("Rush hardware report", "Done.")),
         ("livedev-portable.py", ("Local inventory and preview only", "hardware-inventory.json", "plan.json")),
     ):
         script = (TOOLS / path).read_text(encoding="utf-8")

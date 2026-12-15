@@ -1,9 +1,35 @@
-# Testing from Windows
+# Check a Windows PC
 
-Extract the kit into a local folder first. Double-click `livedev-windows.cmd` (in
-the tools folder in a checkout). Use only a trusted copy. The launcher runs
-Windows PowerShell with a process-only execution policy. Respect managed PC
-restrictions. No installation, account or USB is needed for option 1.
+[Copy the Windows command from the README](https://github.com/Nan0pk/Rush-linux#windows).
+Open **Windows PowerShell** from Start as a normal user and paste the whole block.
+It downloads one [PowerShell script](../../tools/livedev-windows.ps1) to a temporary file,
+checks the file against the expected SHA-256 value, runs only the hardware report
+and removes the temporary file. No menu, account, USB drive or restart is required.
+
+**When you see “Done”, you can close PowerShell.** The screen shows the processor,
+memory, graphics, battery presence and Windows build. “None detected” for the
+battery is normal on a desktop. “Unknown” means Windows didn’t supply a reading.
+This report doesn’t establish Linux driver support or measure performance.
+
+To see the saved copy, paste `%LOCALAPPDATA%\Rush\Reports` into the File Explorer
+address bar and open the newest `.json` file with Notepad. You can delete that
+file at any time. Nothing is sent back to the project.
+
+## If the check stops
+
+- **Download or verification error** — stop. Never run a leftover download. Use
+  the current README when you retry.
+- **Scripts blocked** — leave Windows security settings alone. Search Start for
+  **System Information** to see your PC’s details without running a Rush script.
+- **No report** — look for the error above the prompt. An incomplete inventory
+  means the checker could not read required Windows hardware details.
+
+## Optional menu for testers
+
+The numbers below are separate choices. You do not need to work through them.
+If you already have the source, open `tools/livedev-windows.cmd`. The launcher
+runs Windows PowerShell with a process-only execution policy. Respect managed PC
+restrictions. **Do not prepare a USB with [beta.4](downloads.md)**.
 
 1. **Press Enter** for a local Windows inventory. Open %LOCALAPPDATA%\Rush\Reports
    in File Explorer and review the newest JSON before sharing it. It contains

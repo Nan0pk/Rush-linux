@@ -6,10 +6,11 @@ repository. Never run scripts supplied by a returned USB.
 
 ## Windows 10 or 11
 
-[Download the current repository ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip),
-extract it and open tools/livedev-windows.cmd. Press Enter for the offline
-inventory. This works without Git, Python, administrator rights or a USB.
+[Run the Windows check](https://github.com/Nan0pk/Rush-linux#windows) for a local
+report without Git, Python, administrator rights or a USB. You can stop there.
 
+For the optional test plan, [download the source ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip),
+extract it and open `tools/livedev-windows.cmd`.
 Choose 6 for a repository preview without administrator access.
 For the other options see [Windows prerequisites](windows-validation.md).
 The launcher downloads a fresh checkout when preparing or collecting. Use

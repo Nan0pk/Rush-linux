@@ -3,37 +3,56 @@
     <img src="docs/assets/banner-light.svg" alt="Rush Linux — adaptive power and performance for Arch" width="720">
 </picture></p>
 
-**Rush Linux is an experimental operating system based on Arch Linux.**
-Its goal is to keep your PC responsive when you’re using it and save power when it’s idle.
+## About Rush Linux
 
-When you’re on a call, you want smooth audio even if you’re exporting a video.
-Once you hang up, Rush aims to give the export more processing time automatically.
+Rush Linux is an experimental operating system based on Arch Linux. It aims to keep your PC responsive during busy moments and save power when it’s idle, without making you switch power profiles.
 
-**Is it ready for my everyday PC?** Not yet. Rush is in early beta. The preview below runs inside your current operating system. It won’t install or boot Rush.
+Imagine taking a video call while exporting a movie. Rush aims to keep the call smooth, then give the export more processing time once you hang up. Its power manager can already show the settings it would change and explain why.
+
+**Early beta.** Keep your everyday operating system. Today you can get a hardware report on Windows or preview a test plan on Linux. Neither option installs or boots Rush.
 
 <!-- RUSH_FRONTPAGE:START -->
-## Check your PC without installing Rush
+## Choose your current operating system
 
-[Windows](#windows) · [Linux](#command-preview-linux) · [What does the preview tell me?](#what-you-can-test)
+| Your PC | What you’ll get | What you need |
+| --- | --- | --- |
+| [Windows](#windows) | A hardware summary on screen and a saved copy | Windows PowerShell |
+| [Linux](#command-preview-linux) | A hardware report and a list of proposed tests | Git and Python 3.11+ |
 
-Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access,
-a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.
+Both checks use the internet to download Rush LiveDev tools. The reports stay on your PC. Neither check changes power settings, runs benchmarks or requires a USB drive, a reboot or administrator access.
 
 ### Windows
 
-1. [Download the ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip). Right-click it and select **Extract All**.
-2. In the extracted folder, open `tools` and double-click [`livedev-windows.cmd`](tools/livedev-windows.cmd).
-3. Press **Enter** for **Quick Windows inventory**. This works offline without Git or Python.
+**You’ll get a list of your processor, memory, graphics, battery and Windows build.** This won’t install Rush, test Linux compatibility or make your PC faster.
 
-You’ll see your processor, memory and Windows build number on screen. To find the saved copy,
-paste `%LOCALAPPDATA%\Rush\Reports` into File Explorer’s address bar. Open the newest `.json` file in Notepad.
+Open **Windows PowerShell** from Start. Copy the whole block below, paste it and press **Enter**.
 
-To preview the test plan, install Git and Python 3.11+, reopen the launcher and choose **6**. [Windows guide](docs/livedev/windows-validation.md)
+It downloads one script from GitHub, verifies it, runs the hardware check and removes the script. No ZIP, menu or administrator access.
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $file = Join-Path $env:TEMP ('Rush-' + [guid]::NewGuid() + '.ps1')
+  try {
+    $url = 'https://raw.githubusercontent.com/Nan0pk/Rush-linux/11edcf92a7c78c8bed1590c45c560073386f09a1/tools/livedev-windows.ps1'
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($file))).Replace('-', '') } finally { $sha.Dispose() }
+    if ($hash -ne '9be495291ed2e3036ca7df51c4671b22897bd00a73a40ae772a28e3021abc91a') { throw 'Download failed verification. Stopping.' }
+    & $file -Mode Quick
+  } catch [System.Management.Automation.PSSecurityException] {
+    throw 'Windows blocked the check. Leave security settings unchanged. Open System Information to view hardware.'
+  } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+}
+```
+
+**You’re done** when you see `Rush hardware report` followed by `Done.` Close the window whenever you’re ready. Your copy stays in `%LOCALAPPDATA%\Rush\Reports`.
+If Windows blocks scripts, leave your security settings alone. [Windows help](docs/livedev/windows-validation.md)
 
 <a id="command-preview-linux"></a>
 ### Linux
 
-With Git and Python 3.11+, open a terminal in a folder that doesn’t already contain `Rush-linux`. Paste the whole block.
+Open a terminal and paste the block below. It downloads the project into a new `Rush-linux` folder, reads your hardware and lists the tests Rush would run.
 
 ```sh
 git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git &&
@@ -43,29 +62,43 @@ python3 tools/livedev-portable.py
 
 Look for `Local inventory and preview only` followed by a folder under `~/Rush-Reports`. Open `hardware-inventory.json` for your hardware details or `plan.json` for the proposed tests.
 
-If you see `ambiguous`, Rush couldn’t tell which type of PC you have. You can still read the report.
-The remaining hardware tests describe what the project needs to measure. They aren’t failures on your PC.
+**Already downloaded Rush?** Open a terminal in your trusted `Rush-linux` folder and run `python3 tools/livedev-portable.py` again. Each run creates a separate report folder.
 
 ## What you can test
 
-The report tells you what hardware Rush detected. It can’t predict how fast your PC will feel. To explore how Rush makes decisions, read [how the power manager works](docs/adaptive-engine.md).
-On a Rush system the power manager (`optid`) starts in dry-run mode. It records what it would change
-and leaves the settings alone. [Performance and battery gains still need testing](docs/testing-and-benchmarks.md).
+**Did the check work?** If you see the report and its file location, you’re finished. You don’t need to submit anything. Review the file before sharing it.
 
-> **Do not flash the [v0.7.0-beta.4 USB image](docs/livedev/downloads.md).** It’s missing two files needed to verify the download. The Windows ZIP above contains tools only.
+| If you see this on Linux | What it means |
+| --- | --- |
+| `ambiguous` | Rush couldn’t classify the PC. The inventory is still available. |
+| `Unverified hardware gates` | These are tests the project still needs. Your PC hasn’t failed them. |
+| `plan.json` | A proposed test list. No benchmarks have run. |
+
+**Will Rush improve speed or battery life?** The report can’t predict that. [Performance and battery comparisons](docs/testing-and-benchmarks.md) are still in progress.
+
+**How does Rush decide what to change?** On a Rush system, the [power manager](docs/adaptive-engine.md) starts in dry-run mode. It records which settings it would change and why, while leaving them alone.
+
+> **Do not flash the [v0.7.0-beta.4 USB image](docs/livedev/downloads.md).** It’s missing two files needed to verify the download. Neither preview uses this image.
 
 <details>
 <summary>For developers and testers — build commands, USB testing and project status</summary>
 
-[Review the Linux and macOS setup script](tools/livedev-bootstrap.sh) · [Current development priorities](docs/plans/current-work.md)
+[Current development priorities](docs/plans/current-work.md) · [Roadmap](ROADMAP.md) · [Hardware support](docs/hardware-support.md)
 
 ## Advanced commands
 
-[Recover test results](docs/livedev/portable.md) · [Testing guide](docs/livedev/OPERATOR_RUNBOOK.md) · [Build instructions](docs/build-system.md) · [Roadmap](ROADMAP.md)
+Already have the source? Open [`tools/livedev-windows.cmd`](tools/livedev-windows.cmd) for **Quick Windows inventory** or choose **6** for the test plan with Git and Python 3.11+.
+
+[Recover test results](docs/livedev/portable.md) · [Testing guide](docs/livedev/OPERATOR_RUNBOOK.md) · [Build instructions](docs/build-system.md)
 
 The current USB boot backend is testOS. Its v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. Keep verification enabled. Review scripts before running them with elevated privileges.
 
-[Advanced LiveDev for Linux and macOS](#command-livedev-posix) · [Advanced LiveDev for Windows](#command-livedev-windows) · [Inspect the host benchmark](#command-host-benchmark) · [Start a clean development task](#command-start-development) · [Run every check relevant to a change](#command-verify-change) · [Build the LiveDev image](#command-build-livedev)
+- [Advanced LiveDev for Linux and macOS](#command-livedev-posix)
+- [Advanced LiveDev for Windows](#command-livedev-windows)
+- [Inspect the host benchmark](#command-host-benchmark)
+- [Start a clean development task](#command-start-development)
+- [Run every check relevant to a change](#command-verify-change)
+- [Build the LiveDev image](#command-build-livedev)
 
 <a id="command-livedev-posix"></a>
 ### Advanced LiveDev for Linux and macOS
