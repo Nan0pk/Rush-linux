@@ -525,3 +525,53 @@ note = "hardware gate"
     assert json.loads(pending.read_bytes()) == [
         {"milestone": "test", "criterion": "battery performance", "requires_slot": "laptop"}
     ]
+
+
+def _readme_quick_command():
+    section = (ROOT / "README.md").read_text(encoding="utf-8").split("### Windows\n", 1)[1].split("### Linux", 1)[0]
+    return section.split("```powershell\n", 1)[1].split("```", 1)[0]
+
+
+def test_windows_first_run_verifies_the_download_before_quick():
+    command = _readme_quick_command()
+    digest = hashlib.sha256((TOOLS / "livedev-windows.ps1").read_bytes()).hexdigest()
+    assert command.index("Invoke-WebRequest") < command.index("Get-FileHash") < command.index(digest)
+    assert command.index(digest) < command.index("& $file -Mode Quick") < command.index("finally")
+    assert "ExecutionPolicy" not in command and "Expand-Archive" not in command
+
+
+@pytest.mark.skipif(os.name != "nt", reason="needs Windows PowerShell")
+@pytest.mark.parametrize("case", ["success", "corrupt", "blocked", "offline"])
+def test_windows_readme_quick_command(tmp_path, case):
+    fixture = tmp_path / "test command.ps1"
+    script = r"""
+$env:TEMP = $env:LOCALAPPDATA
+function Invoke-WebRequest([switch]$UseBasicParsing, $Uri, $OutFile) {
+    if ($env:CASE -eq 'offline') { throw 'No connection' }
+    if ($env:CASE -eq 'blocked') { throw [System.Management.Automation.PSSecurityException]::new('blocked') }
+    Copy-Item ./tools/livedev-windows.ps1 -Destination $OutFile
+    if ($env:CASE -eq 'corrupt') { Add-Content -LiteralPath $OutFile -Value '# changed' }
+}
+function Get-CimInstance($class) {
+    [pscustomobject]@{Name='Test model'; TotalPhysicalMemory=8GB; BuildNumber=22631
+        Architecture=9; NumberOfLogicalProcessors=4}
+}
+function Read-Host { throw 'unexpected menu' }
+function Get-Disk { throw 'unexpected disk access' }
+""" + _readme_quick_command()
+    fixture.write_text(script, encoding="ascii")
+    run = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(fixture)],
+        env={**os.environ, "LOCALAPPDATA": str(tmp_path), "CASE": case},
+        cwd=ROOT, capture_output=True, text=True, timeout=45,
+    )
+    assert not list(tmp_path.glob("Rush-*.ps1"))
+    reports = list((tmp_path / "Rush" / "Reports").glob("*.json"))
+    output = run.stdout + run.stderr
+    if case == "success":
+        assert run.returncode == 0 and len(reports) == 1, output
+        assert "Rush hardware report" in output and "Done." in output
+        assert json.loads(reports[0].read_bytes())["cpu"] == "Test model"
+    else:
+        assert not reports and "Done." not in output
+        assert {"corrupt": "failed verification", "blocked": "Windows blocked", "offline": "No connection"}[case] in output

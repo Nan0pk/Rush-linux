@@ -2,9 +2,8 @@
 
 ## Check a PC without installing Rush
 
-[Download the source ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip)
-for the Windows launcher. Extract it and open `tools/livedev-windows.cmd`.
-Press **Enter** for an offline inventory. You can leave your USB unplugged.
+For Windows, [copy the hardware check command](https://github.com/Nan0pk/Rush-linux#windows).
+It fetches and verifies just the checker. You can leave your USB unplugged.
 
 For Linux, use the [fresh checkout instructions](portable.md#linux). The source
 ZIP contains the tools and code. It cannot boot a PC.

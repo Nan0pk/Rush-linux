@@ -154,6 +154,26 @@ def _status_lines() -> list[str]:
     return lines
 
 
+def windows_check() -> str:
+    """Keep the pinned download and expected bytes independent of the live default branch."""
+    revision = "11edcf92a7c78c8bed1590c45c560073386f09a1"
+    digest = "9be495291ed2e3036ca7df51c4671b22897bd00a73a40ae772a28e3021abc91a"
+    return "\n".join([
+        "& {",
+        "  $ErrorActionPreference = 'Stop'",
+        "  $file = Join-Path $env:TEMP ('Rush-' + [guid]::NewGuid() + '.ps1')",
+        "  try {",
+        f"    $url = 'https://raw.githubusercontent.com/Nan0pk/Rush-linux/{revision}/tools/livedev-windows.ps1'",
+        "    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file",
+        f"    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '{digest}') {{ throw 'Download failed verification. Stopping.' }}",
+        "    & $file -Mode Quick",
+        "  } catch [System.Management.Automation.PSSecurityException] {",
+        "    throw 'Windows blocked the check. Leave security settings unchanged. Open System Information to view hardware.'",
+        "  } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }",
+        "}",
+    ])
+
+
 def render_section() -> str:
     manifest = _manifest()
     commands = manifest["command"]
@@ -172,17 +192,21 @@ def render_section() -> str:
         "",
         "### Windows",
         "",
-        "1. [Download the ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip). "
-        "Right-click it and select **Extract All**.",
-        f"2. In the extracted folder, open `tools` and double-click [`livedev-windows.cmd`]({links['launcher']}).",
-        "3. Press **Enter** for **Quick Windows inventory**. This works offline without Git or Python.",
+        "**You’ll get a list of your processor, memory, graphics, battery and Windows build.** "
+        "This won’t install Rush, test Linux compatibility or make your PC faster.",
         "",
-        "You’ll see your processor, memory and Windows build number on screen. To find the saved copy,",
-        r"paste `%LOCALAPPDATA%\Rush\Reports` into File Explorer’s address bar. Open the newest "
-        "`.json` file in Notepad.",
+        "Open **Start**, type **Windows PowerShell** and open it normally. "
+        "Copy the whole block below, paste it and press **Enter**.",
+        "It downloads one script from GitHub, verifies it, "
+        "runs the hardware check and removes the script. No ZIP, menu or administrator access.",
         "",
-        "To preview the test plan, install Git and Python 3.11+, reopen the launcher and choose **6**. "
-        f"[Windows guide]({links['windows']})",
+        "```powershell",
+        windows_check(),
+        "```",
+        "",
+        "**You’re done** when you see `Rush hardware report` followed by `Done.` "
+        r"Close the window whenever you’re ready. Your copy stays in `%LOCALAPPDATA%\Rush\Reports`.",
+        f"If Windows blocks scripts, leave your security settings alone. [Windows help]({links['windows']})",
         "",
         '<a id="command-preview-linux"></a>',
         "### Linux",
@@ -195,6 +219,7 @@ def render_section() -> str:
         "```",
         "",
         preview["note"],
+        "For experienced testers only, [review the separate Linux and macOS setup script](tools/livedev-bootstrap.sh).",
         "",
         "If you see `ambiguous`, Rush couldn’t tell which type of PC you have. You can still read the report.",
         "The remaining hardware tests describe what the project needs to measure. They aren’t failures on your PC.",
@@ -208,15 +233,17 @@ def render_section() -> str:
         "and leaves the settings alone. [Performance and battery gains still need testing](docs/testing-and-benchmarks.md).",
         "",
         f"> **Do not flash the [v0.7.0-beta.4 USB image]({links['releases']}).** "
-        "It’s missing two files needed to verify the download. The Windows ZIP above contains tools only.",
+        "It’s missing two files needed to verify the download. The Windows check does not use this image.",
         "",
         "<details>",
         "<summary>For developers and testers — build commands, USB testing and project status</summary>",
         "",
-        "[Review the Linux and macOS setup script](tools/livedev-bootstrap.sh) · "
         "[Current development priorities](docs/plans/current-work.md)",
         "",
         "## Advanced commands",
+        "",
+        f"Already have the source? Open [`tools/livedev-windows.cmd`]({links['launcher']}) for "
+        "**Quick Windows inventory** or choose **6** for the test plan with Git and Python 3.11+.",
         "",
         f"[Recover test results]({links['portable']}) · [Testing guide]({links['runbook']}) · "
         f"[Build instructions]({links['build']}) · [Roadmap](ROADMAP.md)",
