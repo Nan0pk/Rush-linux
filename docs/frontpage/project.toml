@@ -8,9 +8,11 @@ id = "preview-linux"
 title = "Preview on Linux"
 platform = "Linux with Git and Python 3.11+"
 language = "sh"
-command = "git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git && cd Rush-linux && python3 tools/livedev-portable.py"
+command = """git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git &&
+cd Rush-linux &&
+python3 tools/livedev-portable.py"""
 targets = ["tools/livedev-portable.py"]
-note = "Start in a new directory. The inventory, baseline plan and pending hardware tests go to `~/Rush-Reports`. Nothing is uploaded."
+note = "Look for `Local inventory and preview only` followed by a folder under `~/Rush-Reports`. Open `hardware-inventory.json` for your hardware details or `plan.json` for the proposed tests."
 
 [[command]]
 id = "livedev-posix"

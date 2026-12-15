@@ -242,3 +242,16 @@ ROWS='NAME="../bad" RM="1" TRAN="usb"'
 if (select_usb_device); then exit 3; fi
 """
     subprocess.run(["bash", "-c", script], check=True, timeout=5)
+
+
+def test_first_visit_instructions_match_real_reports():
+    page = frontpage.render_section()
+    preview, details = page.split("<details>", 1)
+    assert "## Advanced commands" in details and details.rstrip().endswith("</details>")
+    for path, markers in (
+        ("livedev-windows.ps1", ("Quick Windows inventory", r"%LOCALAPPDATA%\Rush\Reports")),
+        ("livedev-portable.py", ("Local inventory and preview only", "hardware-inventory.json", "plan.json")),
+    ):
+        script = (TOOLS / path).read_text(encoding="utf-8")
+        for marker in markers:
+            assert marker in preview and marker in script
