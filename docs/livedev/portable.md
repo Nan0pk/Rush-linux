@@ -6,13 +6,11 @@ repository. Never run scripts supplied by a returned USB.
 
 ## Windows 10 or 11
 
-[Run the Windows check](https://github.com/Nan0pk/Rush-linux#windows) for a local
-report without Git, Python, administrator rights or a USB. You can stop there.
+Use Git for Windows and Python 3.11+ to [preview the test plan](https://github.com/Nan0pk/Rush-linux#windows)
+from PowerShell. If you already have a trusted checkout, run
+`python tools/livedev-portable.py` there. No USB or administrator access is required.
 
-For the optional test plan, [download the source ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip),
-extract it and open `tools/livedev-windows.cmd`.
-Choose 6 for a repository preview without administrator access.
-For the other options see [Windows prerequisites](windows-validation.md).
+For [USB readiness and recovery](windows-validation.md), open `tools/livedev-windows.cmd`.
 The launcher downloads a fresh checkout when preparing or collecting. Use
 Git for Windows and Python 3.11 or newer. A compressed image needs zstd.
 The optional USB workflow needs administrator access. Leave Secure Boot and

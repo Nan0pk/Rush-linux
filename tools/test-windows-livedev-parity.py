@@ -316,26 +316,15 @@ def _run_kit(tmp_path, script):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_quick_windows_offline_allowlist(tmp_path):
+def test_menu_empty_or_retired_choice_exits_without_inventory(tmp_path):
     _run_kit(tmp_path, """
-function Get-CimInstance($class) {
-    if ($class -eq 'Win32_Battery') { return }
-    [pscustomobject]@{Name='model'; TotalPhysicalMemory=8GB; BuildNumber=22631
-        Architecture=9; NumberOfLogicalProcessors=4; SerialNumber='PRIVATE'; UserName='PRIVATE'}
-}
-function Invoke-RestMethod { throw 'network' }
-function Get-Disk { throw 'disk access' }
-function Read-Host { return '' }
-Start-WindowsTest Menu
-Start-WindowsTest Quick
+function Get-CimInstance { throw 'unexpected inventory' }
+function Invoke-RestMethod { throw 'unexpected network' }
+function Get-Disk { throw 'unexpected disk access' }
+function Read-Host { return $script:choice }
+foreach ($script:choice in @('', '1', 'Q')) { Start-WindowsTest Menu }
 """)
-    files = list((tmp_path / "Rush" / "Reports").glob("*.json"))
-    assert len(files) == 2
-    assert json.loads(files[0].read_bytes()) == {
-        "kind": "rush-windows-inventory-v1", "linux_evidence": False,
-        "windows_build": 22631, "cpu": "model", "architecture_code": 9,
-        "logical_processors": 4, "ram_gib": 8, "graphics": ["model"], "battery_present": False,
-    }
+    assert not (tmp_path / "Rush").exists()
 
 
 def test_kit_blocks_incomplete_release_and_unsafe_hosts(tmp_path):
@@ -527,51 +516,20 @@ note = "hardware gate"
     ]
 
 
-def _readme_quick_command():
-    section = (ROOT / "README.md").read_text(encoding="utf-8").split("### Windows\n", 1)[1].split("### Linux", 1)[0]
-    return section.split("```powershell\n", 1)[1].split("```", 1)[0]
-
-
-def test_windows_first_run_verifies_the_download_before_quick():
-    command = _readme_quick_command()
-    digest = hashlib.sha256((TOOLS / "livedev-windows.ps1").read_bytes()).hexdigest()
-    assert command.index("Invoke-WebRequest") < command.index("SHA256]::Create") < command.index(digest)
-    assert command.index(digest) < command.index("& $file -Mode Quick") < command.rindex("finally")
-    assert "ExecutionPolicy" not in command and "Expand-Archive" not in command
-
-
 @pytest.mark.skipif(os.name != "nt", reason="needs Windows PowerShell")
-@pytest.mark.parametrize("case", ["success", "corrupt", "blocked", "offline"])
-def test_windows_readme_quick_command(tmp_path, case):
-    fixture = tmp_path / "test command.ps1"
-    script = r"""
-$env:TEMP = $env:LOCALAPPDATA
-function Invoke-WebRequest([switch]$UseBasicParsing, $Uri, $OutFile) {
-    if ($env:CASE -eq 'offline') { throw 'No connection' }
-    if ($env:CASE -eq 'blocked') { throw [System.Management.Automation.PSSecurityException]::new('blocked') }
-    Copy-Item ./tools/livedev-windows.ps1 -Destination $OutFile
-    if ($env:CASE -eq 'corrupt') { Add-Content -LiteralPath $OutFile -Value '# changed' }
-}
-function Get-CimInstance($class) {
-    [pscustomobject]@{Name='Test model'; TotalPhysicalMemory=8GB; BuildNumber=22631
-        Architecture=9; NumberOfLogicalProcessors=4}
-}
-function Read-Host { throw 'unexpected menu' }
-function Get-Disk { throw 'unexpected disk access' }
-""" + _readme_quick_command()
-    fixture.write_text(script, encoding="ascii")
-    run = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(fixture)],
-        env={**os.environ, "LOCALAPPDATA": str(tmp_path), "CASE": case},
-        cwd=ROOT, capture_output=True, text=True, timeout=45,
-    )
-    assert not list(tmp_path.glob("Rush-*.ps1"))
-    reports = list((tmp_path / "Rush" / "Reports").glob("*.json"))
-    output = run.stdout + run.stderr
-    if case == "success":
-        assert run.returncode == 0 and len(reports) == 1, output
-        assert "Rush hardware report" in output and "Done." in output
-        assert json.loads(reports[0].read_bytes())["cpu"] == "Test model"
-    else:
-        assert not reports and "Done." not in output
-        assert {"corrupt": "failed verification", "blocked": "Windows blocked", "offline": "No connection"}[case] in output
+def test_windows_readme_plans_only_after_successful_clone(tmp_path):
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    command = readme.split("### Windows\n", 1)[1].split("```powershell\n", 1)[1].split("```", 1)[0]
+    # Use the checked-out source as the remote. A second clone must not run an existing script.
+    env = {**os.environ, "GIT_CONFIG_COUNT": "1",
+           "GIT_CONFIG_KEY_0": f"url.{ROOT.as_uri()}.insteadOf",
+           "GIT_CONFIG_VALUE_0": "https://github.com/Nan0pk/Rush-linux.git",
+           "GIT_ALLOW_PROTOCOL": "file"}
+    for success in (True, False):
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+             "function python { Write-Output ('planner ' + $args[0]) }\n" + command],
+            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60,
+        )
+        assert (tmp_path / "Rush-linux/tools/livedev-portable.py").is_file(), result.stderr
+        assert ("planner Rush-linux/tools/livedev-portable.py" in result.stdout) == success

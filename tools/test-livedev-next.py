@@ -793,7 +793,7 @@ def test_readme_leads_with_both_preview_commands_before_usb_setup():
     """The first screenful of instructions should lead to the two non-admin previews."""
     readme = (_ROOT / "README.md").read_text()
     first = "\n".join(readme.splitlines()[:60])
-    assert "livedev-windows.ps1" in first and "-Mode Quick" in first
+    assert "if ($?) { python Rush-linux/tools/livedev-portable.py }" in first
     assert "python3 tools/livedev-portable.py" in first
     preview, advanced = readme.split("## Advanced commands")
     assert "livedev-bootstrap.sh" not in preview

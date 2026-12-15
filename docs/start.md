@@ -8,7 +8,7 @@ responsiveness or save energy. You can inspect proposed changes in dry-run mode.
 
 | Goal | Guide |
 | --- | --- |
-| Check a Windows PC without administrator access | [Windows inventory](livedev/windows-validation.md) |
+| Preview tests on Windows | [Windows test plan](livedev/portable.md#windows-10-or-11) |
 | Preview tests on Linux | [Fresh checkout](livedev/portable.md#linux) |
 | Get the right download | [Source ZIP and test images](livedev/downloads.md) |
 | Collect results on another machine | [USB recovery](livedev/portable.md#boot-and-collect) |

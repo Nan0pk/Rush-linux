@@ -9,50 +9,27 @@ Rush Linux is an experimental operating system based on Arch Linux. It aims to k
 
 Imagine taking a video call while exporting a movie. Rush aims to keep the call smooth, then give the export more processing time once you hang up. Its power manager can already show the settings it would change and explain why.
 
-**Early beta.** Keep your everyday operating system. Today you can get a hardware report on Windows or preview a test plan on Linux. Neither option installs or boots Rush.
+**Early beta.** Keep your everyday operating system. You can preview a test plan on Windows or Linux without installing or booting Rush.
 
 <!-- RUSH_FRONTPAGE:START -->
-## Choose your current operating system
+## Preview a test plan
 
-| Your PC | What you’ll get | What you need |
-| --- | --- | --- |
-| [Windows](#windows) | A hardware summary on screen and a saved copy | Windows PowerShell |
-| [Linux](#command-preview-linux) | A hardware report and a list of proposed tests | Git and Python 3.11+ |
+Want to help test Rush? Rush LiveDev lists the tests planned for your PC and the measurements the project still needs. It reads hardware details locally. It won’t run benchmarks, change settings or upload results.
 
-Both checks use the internet to download Rush LiveDev tools. The reports stay on your PC. Neither check changes power settings, runs benchmarks or requires a USB drive, a reboot or administrator access.
+You’ll need Git and Python 3.11 or newer. Choose [Windows](#windows) or [Linux](#command-preview-linux). Each block downloads the source into a new `Rush-linux` folder and runs the same planner. No ZIP, USB drive, reboot or administrator access is needed.
 
 ### Windows
 
-**You’ll get a list of your processor, memory, graphics, battery and Windows build.** This won’t install Rush, test Linux compatibility or make your PC faster.
-
-Open **Windows PowerShell** from Start. Copy the whole block below, paste it and press **Enter**.
-
-It downloads one script from GitHub, verifies it, runs the hardware check and removes the script. No ZIP, menu or administrator access.
+Paste this command into PowerShell. The planner starts only if the download succeeds.
 
 ```powershell
-& {
-  $ErrorActionPreference = 'Stop'
-  $file = Join-Path $env:TEMP ('Rush-' + [guid]::NewGuid() + '.ps1')
-  try {
-    $url = 'https://raw.githubusercontent.com/Nan0pk/Rush-linux/11edcf92a7c78c8bed1590c45c560073386f09a1/tools/livedev-windows.ps1'
-    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { $hash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($file))).Replace('-', '') } finally { $sha.Dispose() }
-    if ($hash -ne '9be495291ed2e3036ca7df51c4671b22897bd00a73a40ae772a28e3021abc91a') { throw 'Download failed verification. Stopping.' }
-    & $file -Mode Quick
-  } catch [System.Management.Automation.PSSecurityException] {
-    throw 'Windows blocked the check. Leave security settings unchanged. Open System Information to view hardware.'
-  } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
-}
+git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git; if ($?) { python Rush-linux/tools/livedev-portable.py }
 ```
-
-**You’re done** when you see `Rush hardware report` followed by `Done.` Close the window whenever you’re ready. Your copy stays in `%LOCALAPPDATA%\Rush\Reports`.
-If Windows blocks scripts, leave your security settings alone. [Windows help](docs/livedev/windows-validation.md)
 
 <a id="command-preview-linux"></a>
 ### Linux
 
-Open a terminal and paste the block below. It downloads the project into a new `Rush-linux` folder, reads your hardware and lists the tests Rush would run.
+Paste this block into a terminal.
 
 ```sh
 git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git &&
@@ -60,15 +37,13 @@ cd Rush-linux &&
 python3 tools/livedev-portable.py
 ```
 
-Look for `Local inventory and preview only` followed by a folder under `~/Rush-Reports`. Open `hardware-inventory.json` for your hardware details or `plan.json` for the proposed tests.
-
-**Already downloaded Rush?** Open a terminal in your trusted `Rush-linux` folder and run `python3 tools/livedev-portable.py` again. Each run creates a separate report folder.
-
 ## What you can test
 
-**Did the check work?** If you see the report and its file location, you’re finished. You don’t need to submit anything. Review the file before sharing it.
+When you see `Local inventory and preview only`, you’re done. The path shown is a new folder under `Rush-Reports` in your home folder. Open `plan.json` for the proposed tests or `hardware-inventory.json` for hardware details.
 
-| If you see this on Linux | What it means |
+**Already have the source?** From your trusted `Rush-linux` folder, run `python tools/livedev-portable.py` on Windows or `python3 tools/livedev-portable.py` on Linux.
+
+| What you see | What it means |
 | --- | --- |
 | `ambiguous` | Rush couldn’t classify the PC. The inventory is still available. |
 | `Unverified hardware gates` | These are tests the project still needs. Your PC hasn’t failed them. |
@@ -78,7 +53,7 @@ Look for `Local inventory and preview only` followed by a folder under `~/Rush-R
 
 **How does Rush decide what to change?** On a Rush system, the [power manager](docs/adaptive-engine.md) starts in dry-run mode. It records which settings it would change and why, while leaving them alone.
 
-> **Do not flash the [v0.7.0-beta.4 USB image](docs/livedev/downloads.md).** It’s missing two files needed to verify the download. Neither preview uses this image.
+> **Do not flash the [v0.7.0-beta.4 USB image](docs/livedev/downloads.md).** It’s missing two files needed to verify the download. The planner doesn’t use this image.
 
 <details>
 <summary>For developers and testers — build commands, USB testing and project status</summary>
@@ -87,7 +62,7 @@ Look for `Local inventory and preview only` followed by a folder under `~/Rush-R
 
 ## Advanced commands
 
-Already have the source? Open [`tools/livedev-windows.cmd`](tools/livedev-windows.cmd) for **Quick Windows inventory** or choose **6** for the test plan with Git and Python 3.11+.
+On Windows, open `tools/livedev-windows.cmd` in the source folder for [USB readiness and results recovery](docs/livedev/windows-validation.md).
 
 [Recover test results](docs/livedev/portable.md) · [Testing guide](docs/livedev/OPERATOR_RUNBOOK.md) · [Build instructions](docs/build-system.md)
 
@@ -116,7 +91,7 @@ curl -fsSL https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livede
 
 **Windows PowerShell (Administrator)**
 
-Before running as Administrator, [review the script](tools/livedev-bootstrap.ps1). Use the Windows launcher above for a standard-user preview. This advanced path can offer to erase a USB.
+Before running as Administrator, [review the script](tools/livedev-bootstrap.ps1). Use the test plan above for a standard-user preview. This advanced path can offer to erase a USB.
 
 ```powershell
 curl.exe -fL -o livedev-bootstrap.ps1 https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livedev-bootstrap.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; powershell -ExecutionPolicy Bypass -File .\livedev-bootstrap.ps1
