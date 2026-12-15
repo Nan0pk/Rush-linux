@@ -16,8 +16,7 @@ Once you hang up, Rush aims to give the export more processing time automaticall
 
 [Windows](#windows) · [Linux](#command-preview-linux) · [What does the preview tell me?](#what-you-can-test)
 
-Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access,
-a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.
+Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access, a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.
 
 ### Windows
 
@@ -33,7 +32,9 @@ It downloads one script from GitHub, verifies it, runs the hardware check and re
   try {
     $url = 'https://raw.githubusercontent.com/Nan0pk/Rush-linux/11edcf92a7c78c8bed1590c45c560073386f09a1/tools/livedev-windows.ps1'
     Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '9be495291ed2e3036ca7df51c4671b22897bd00a73a40ae772a28e3021abc91a') { throw 'Download failed verification. Stopping.' }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($file))).Replace('-', '') } finally { $sha.Dispose() }
+    if ($hash -ne '9be495291ed2e3036ca7df51c4671b22897bd00a73a40ae772a28e3021abc91a') { throw 'Download failed verification. Stopping.' }
     & $file -Mode Quick
   } catch [System.Management.Automation.PSSecurityException] {
     throw 'Windows blocked the check. Leave security settings unchanged. Open System Information to view hardware.'
@@ -56,7 +57,7 @@ python3 tools/livedev-portable.py
 ```
 
 Look for `Local inventory and preview only` followed by a folder under `~/Rush-Reports`. Open `hardware-inventory.json` for your hardware details or `plan.json` for the proposed tests.
-For experienced testers only, [review the separate Linux and macOS setup script](tools/livedev-bootstrap.sh).
+For advanced testing only, [review the Linux and macOS setup script](tools/livedev-bootstrap.sh).
 
 If you see `ambiguous`, Rush couldn’t tell which type of PC you have. You can still read the report.
 The remaining hardware tests describe what the project needs to measure. They aren’t failures on your PC.

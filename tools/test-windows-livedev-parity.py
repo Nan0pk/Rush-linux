@@ -535,8 +535,8 @@ def _readme_quick_command():
 def test_windows_first_run_verifies_the_download_before_quick():
     command = _readme_quick_command()
     digest = hashlib.sha256((TOOLS / "livedev-windows.ps1").read_bytes()).hexdigest()
-    assert command.index("Invoke-WebRequest") < command.index("Get-FileHash") < command.index(digest)
-    assert command.index(digest) < command.index("& $file -Mode Quick") < command.index("finally")
+    assert command.index("Invoke-WebRequest") < command.index("SHA256]::Create") < command.index(digest)
+    assert command.index(digest) < command.index("& $file -Mode Quick") < command.rindex("finally")
     assert "ExecutionPolicy" not in command and "Expand-Archive" not in command
 
 
