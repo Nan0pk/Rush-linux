@@ -154,28 +154,6 @@ def _status_lines() -> list[str]:
     return lines
 
 
-def windows_check() -> str:
-    """Keep the pinned download and expected bytes independent of the live default branch."""
-    revision = "11edcf92a7c78c8bed1590c45c560073386f09a1"
-    digest = "9be495291ed2e3036ca7df51c4671b22897bd00a73a40ae772a28e3021abc91a"
-    return "\n".join([
-        "& {",
-        "  $ErrorActionPreference = 'Stop'",
-        "  $file = Join-Path $env:TEMP ('Rush-' + [guid]::NewGuid() + '.ps1')",
-        "  try {",
-        f"    $url = 'https://raw.githubusercontent.com/Nan0pk/Rush-linux/{revision}/tools/livedev-windows.ps1'",
-        "    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file",
-        "    $sha = [Security.Cryptography.SHA256]::Create()",
-        "    try { $hash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($file))).Replace('-', '') } finally { $sha.Dispose() }",
-        f"    if ($hash -ne '{digest}') {{ throw 'Download failed verification. Stopping.' }}",
-        "    & $file -Mode Quick",
-        "  } catch [System.Management.Automation.PSSecurityException] {",
-        "    throw 'Windows blocked the check. Leave security settings unchanged. Open System Information to view hardware.'",
-        "  } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }",
-        "}",
-    ])
-
-
 def render_section() -> str:
     manifest = _manifest()
     commands = manifest["command"]
@@ -185,55 +163,41 @@ def render_section() -> str:
         raise FrontpageError("missing a required LiveDev entry point")
     preview = by_id["preview-linux"]
     lines = [
-        "## Choose your current operating system",
+        "## Preview a test plan",
         "",
-        "| Your PC | What you’ll get | What you need |",
-        "| --- | --- | --- |",
-        "| [Windows](#windows) | A hardware summary on screen and a saved copy | Windows PowerShell |",
-        f"| [Linux](#command-preview-linux) | A hardware report and a list of proposed tests | {preview['platform'].removeprefix('Linux with ')} |",
+        "Want to help test Rush? Rush LiveDev lists the tests planned for your PC and the measurements "
+        "the project still needs. It reads hardware details locally. It won’t run benchmarks, change settings or upload results.",
         "",
-        "Both checks use the internet to download Rush LiveDev tools. The reports stay on your PC. "
-        "Neither check changes power settings, runs benchmarks or requires a USB drive, a reboot or administrator access.",
+        "You’ll need Git and Python 3.11 or newer. Choose [Windows](#windows) or [Linux](#command-preview-linux). "
+        "Each block downloads the source into a new `Rush-linux` folder and runs the same planner. "
+        "No ZIP, USB drive, reboot or administrator access is needed.",
         "",
         "### Windows",
         "",
-        "**You’ll get a list of your processor, memory, graphics, battery and Windows build.** "
-        "This won’t install Rush, test Linux compatibility or make your PC faster.",
-        "",
-        "Open **Windows PowerShell** from Start. Copy the whole block below, paste it and press **Enter**.",
-        "",
-        "It downloads one script from GitHub, verifies it, "
-        "runs the hardware check and removes the script. No ZIP, menu or administrator access.",
+        "Paste this command into PowerShell. The planner starts only if the download succeeds.",
         "",
         "```powershell",
-        windows_check(),
+        "git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git; "
+        "if ($?) { python Rush-linux/tools/livedev-portable.py }",
         "```",
-        "",
-        "**You’re done** when you see `Rush hardware report` followed by `Done.` "
-        r"Close the window whenever you’re ready. Your copy stays in `%LOCALAPPDATA%\Rush\Reports`.",
-        f"If Windows blocks scripts, leave your security settings alone. [Windows help]({links['windows']})",
         "",
         '<a id="command-preview-linux"></a>',
         "### Linux",
         "",
-        "Open a terminal and paste the block below. It downloads the project into a new `Rush-linux` folder, "
-        "reads your hardware and lists the tests Rush would run.",
+        "Paste this block into a terminal.",
         "",
         f"```{preview['language']}",
         preview["command"],
         "```",
         "",
-        preview["note"],
-        "",
-        "**Already downloaded Rush?** Open a terminal in your trusted `Rush-linux` folder "
-        "and run `python3 tools/livedev-portable.py` again. Each run creates a separate report folder.",
-        "",
         "## What you can test",
         "",
-        "**Did the check work?** If you see the report and its file location, you’re finished. "
-        "You don’t need to submit anything. Review the file before sharing it.",
+        preview["note"],
         "",
-        "| If you see this on Linux | What it means |",
+        "**Already have the source?** From your trusted `Rush-linux` folder, run "
+        "`python tools/livedev-portable.py` on Windows or `python3 tools/livedev-portable.py` on Linux.",
+        "",
+        "| What you see | What it means |",
         "| --- | --- |",
         "| `ambiguous` | Rush couldn’t classify the PC. The inventory is still available. |",
         "| `Unverified hardware gates` | These are tests the project still needs. Your PC hasn’t failed them. |",
@@ -247,7 +211,7 @@ def render_section() -> str:
         "It records which settings it would change and why, while leaving them alone.",
         "",
         f"> **Do not flash the [v0.7.0-beta.4 USB image]({links['releases']}).** "
-        "It’s missing two files needed to verify the download. Neither preview uses this image.",
+        "It’s missing two files needed to verify the download. The planner doesn’t use this image.",
         "",
         "<details>",
         "<summary>For developers and testers — build commands, USB testing and project status</summary>",
@@ -257,8 +221,8 @@ def render_section() -> str:
         "",
         "## Advanced commands",
         "",
-        f"Already have the source? Open [`tools/livedev-windows.cmd`]({links['launcher']}) for "
-        "**Quick Windows inventory** or choose **6** for the test plan with Git and Python 3.11+.",
+        f"On Windows, open `{links['launcher']}` in the source folder for "
+        f"[USB readiness and results recovery]({links['windows']}).",
         "",
         f"[Recover test results]({links['portable']}) · [Testing guide]({links['runbook']}) · "
         f"[Build instructions]({links['build']})",

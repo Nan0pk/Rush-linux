@@ -1,41 +1,18 @@
-# Check a Windows PC
+# Testing from Windows
 
-[Copy the Windows command from the README](https://github.com/Nan0pk/Rush-linux#windows).
-Open **Windows PowerShell** from Start as a normal user and paste the whole block.
-It downloads one [PowerShell script](../../tools/livedev-windows.ps1) to a temporary file,
-checks the file against the expected SHA-256 value, runs only the hardware report
-and removes the temporary file. No menu, account, USB drive or restart is required.
+To [preview a test plan](portable.md#windows-10-or-11), use Git for Windows and
+Python 3.11+. The planner saves the plan and hardware details locally. It cannot
+certify Linux drivers or performance.
 
-**When you see “Done”, you can close PowerShell.** The screen shows the processor,
-memory, graphics, battery presence and Windows build. “None detected” for the
-battery is normal on a desktop. “Unknown” means Windows didn’t supply a reading.
-This report doesn’t establish Linux driver support or measure performance.
+## Optional Windows menu
 
-To see the saved copy, paste `%LOCALAPPDATA%\Rush\Reports` into the File Explorer
-address bar and open the newest `.json` file with Notepad. You can delete that
-file at any time. Nothing is sent back to the project.
+Open `tools/livedev-windows.cmd` from a trusted checkout. The numbers are menu
+choices, not steps. Press Enter or Q to quit. The former inventory shortcut
+(1) also exits. The launcher runs Windows PowerShell with a process-only
+execution policy. Respect managed PC restrictions.
 
-## If the check stops
+**Do not prepare a USB with [beta.4](downloads.md)**.
 
-- **Download or verification error** — stop. Never run a leftover download. Use
-  the current README when you retry.
-- **Scripts blocked** — leave Windows security settings alone. Search Start for
-  **System Information** to see your PC’s details without running a Rush script.
-- **No report** — look for the error above the prompt. An incomplete inventory
-  means the checker could not read required Windows hardware details.
-
-## Optional menu for testers
-
-The numbers below are separate choices. You do not need to work through them.
-If you already have the source, open `tools/livedev-windows.cmd`. The launcher
-runs Windows PowerShell with a process-only execution policy. Respect managed PC
-restrictions. **Do not prepare a USB with [beta.4](downloads.md)**.
-
-1. **Press Enter** for a local Windows inventory. Open %LOCALAPPDATA%\Rush\Reports
-   in File Explorer and review the newest JSON before sharing it. It contains
-   Windows build, CPU and graphics models, architecture code, logical CPU count,
-   RAM and battery presence. It omits account names, serials and network details.
-   This is for planning only. It cannot certify Linux drivers or performance.
 2. **Check readiness** queries public GitHub release metadata. For complete
    checks run the launcher as Administrator. Use a compatible x86-64 UEFI
    test machine, Git for Windows, Python 3.11+ and zstd for compressed images.

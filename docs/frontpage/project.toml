@@ -12,7 +12,7 @@ command = """git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git &&
 cd Rush-linux &&
 python3 tools/livedev-portable.py"""
 targets = ["tools/livedev-portable.py"]
-note = "Look for `Local inventory and preview only` followed by a folder under `~/Rush-Reports`. Open `hardware-inventory.json` for your hardware details or `plan.json` for the proposed tests."
+note = "When you see `Local inventory and preview only`, you’re done. The path shown is a new folder under `Rush-Reports` in your home folder. Open `plan.json` for the proposed tests or `hardware-inventory.json` for hardware details."
 
 [[command]]
 id = "livedev-posix"
@@ -30,7 +30,7 @@ platform = "Windows PowerShell (Administrator)"
 language = "powershell"
 command = "curl.exe -fL -o livedev-bootstrap.ps1 https://raw.githubusercontent.com/Nan0pk/Rush-linux/main/tools/livedev-bootstrap.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; powershell -ExecutionPolicy Bypass -File .\\livedev-bootstrap.ps1"
 targets = ["tools/livedev-bootstrap.ps1"]
-note = "Before running as Administrator, [review the script](tools/livedev-bootstrap.ps1). Use the Windows launcher above for a standard-user preview. This advanced path can offer to erase a USB."
+note = "Before running as Administrator, [review the script](tools/livedev-bootstrap.ps1). Use the test plan above for a standard-user preview. This advanced path can offer to erase a USB."
 
 [[command]]
 id = "host-benchmark"

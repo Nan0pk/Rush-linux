@@ -1,12 +1,10 @@
 # Which download do I need?
 
-## Check a PC without installing Rush
+## Preview a test plan
 
-For Windows, [copy the hardware check command](https://github.com/Nan0pk/Rush-linux#windows).
-It fetches and verifies just the checker. You can leave your USB unplugged.
-
-For Linux, use the [fresh checkout instructions](portable.md#linux). The source
-ZIP contains the tools and code. It cannot boot a PC.
+Use the [Windows or Linux instructions](https://github.com/Nan0pk/Rush-linux#preview-a-test-plan)
+with Git and Python 3.11+. The commands download the source and generate a local
+test plan. You can leave your USB unplugged.
 
 ## Boot a test USB
 
