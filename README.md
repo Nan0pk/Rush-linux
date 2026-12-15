@@ -1,26 +1,22 @@
-<p align="center">
-  <picture>
+<p align="center"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
     <img src="docs/assets/banner-light.svg" alt="Rush Linux — adaptive power and performance for Arch" width="720">
-  </picture>
-</p>
+</picture></p>
 
 **Rush Linux is an experimental operating system based on Arch Linux.**
 Its goal is to keep your PC responsive when you’re using it and save power when it’s idle.
 
-Say you’re on a video call while a video exports in the background.
-You want the call to stay smooth. Once you hang up, you want the export to finish quickly.
-Rush aims to handle that switch automatically.
+When you’re on a call, you want smooth audio even if you’re exporting a video.
+Once you hang up, Rush aims to give the export more processing time automatically.
 
-**Is it ready for my everyday PC?** Not yet. Rush is in early beta.
-The preview below runs inside your current operating system. It won’t install or boot Rush.
+**Is it ready for my everyday PC?** Not yet. Rush is in early beta. The preview below runs inside your current operating system. It won’t install or boot Rush.
 
 <!-- RUSH_FRONTPAGE:START -->
 ## Check your PC without installing Rush
 
 [Windows](#windows) · [Linux](#command-preview-linux) · [What does the preview tell me?](#what-you-can-test)
 
-The preview lists your hardware and saves a report on your PC. It runs without administrator access,
+Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access,
 a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.
 
 ### Windows
@@ -61,11 +57,13 @@ and leaves the settings alone. [Performance and battery gains still need testing
 <details>
 <summary>For developers and testers — build commands, USB testing and project status</summary>
 
+[Review the Linux and macOS setup script](tools/livedev-bootstrap.sh) · [Current development priorities](docs/plans/current-work.md)
+
 ## Advanced commands
 
 [Recover test results](docs/livedev/portable.md) · [Testing guide](docs/livedev/OPERATOR_RUNBOOK.md) · [Build instructions](docs/build-system.md) · [Roadmap](ROADMAP.md)
 
-The testOS v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. Keep verification enabled. Review scripts before running them with elevated privileges.
+The current USB boot backend is testOS. Its v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. Keep verification enabled. Review scripts before running them with elevated privileges.
 
 [Advanced LiveDev for Linux and macOS](#command-livedev-posix) · [Advanced LiveDev for Windows](#command-livedev-windows) · [Inspect the host benchmark](#command-host-benchmark) · [Start a clean development task](#command-start-development) · [Run every check relevant to a change](#command-verify-change) · [Build the LiveDev image](#command-build-livedev)
 

@@ -167,7 +167,7 @@ def render_section() -> str:
         "",
         "[Windows](#windows) · [Linux](#command-preview-linux) · [What does the preview tell me?](#what-you-can-test)",
         "",
-        "The preview lists your hardware and saves a report on your PC. It runs without administrator access,",
+        "Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access,",
         "a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.",
         "",
         "### Windows",
@@ -213,12 +213,15 @@ def render_section() -> str:
         "<details>",
         "<summary>For developers and testers — build commands, USB testing and project status</summary>",
         "",
+        "[Review the Linux and macOS setup script](tools/livedev-bootstrap.sh) · "
+        "[Current development priorities](docs/plans/current-work.md)",
+        "",
         "## Advanced commands",
         "",
         f"[Recover test results]({links['portable']}) · [Testing guide]({links['runbook']}) · "
         f"[Build instructions]({links['build']}) · [Roadmap](ROADMAP.md)",
         "",
-        "The testOS v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. "
+        "The current USB boot backend is testOS. Its v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. "
         "Keep verification enabled. Review scripts before running them with elevated privileges.",
         "",
     ]
