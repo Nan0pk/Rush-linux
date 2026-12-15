@@ -4,6 +4,7 @@ param([ValidateSet('Menu','Quick','Check','Prepare','Results','Portable','Previe
 $ErrorActionPreference = 'Stop'
 
 function Save-WindowsSummary {
+    Write-Host "Reading your PC hardware..."
     $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
     $pc = Get-CimInstance Win32_ComputerSystem
     $os = Get-CimInstance Win32_OperatingSystem
@@ -35,9 +36,16 @@ function Save-WindowsSummary {
         $bytes = [Text.Encoding]::UTF8.GetBytes($report)
         $file.Write($bytes, 0, $bytes.Length)
     } finally { $file.Dispose() }
-    Write-Host $report
-    Write-Host "Windows inventory only. No Linux tests ran. Review before sharing."
-    Write-Host "Saved locally in %LOCALAPPDATA%\Rush\Reports"
+    $graphics = if ($gpu.Count) { $gpu -join ', ' } else { 'Unknown' }
+    $power = if ($null -eq $battery) { 'Unknown' } elseif ($battery) { 'Detected' } else { 'None detected' }
+    Write-Host "Rush hardware report"
+    Write-Host "Processor      $($cpu.Name)"
+    Write-Host "Memory         $([math]::Round($pc.TotalPhysicalMemory / 1GB, 1)) GiB"
+    Write-Host "Graphics       $graphics"
+    Write-Host "Battery        $power"
+    Write-Host "Windows build  $($os.BuildNumber)"
+    Write-Host "Done. No Linux tests ran. Nothing was uploaded."
+    Write-Host "You can close this window. Your report is saved here"
     Write-Host $path
 }
 
