@@ -3,13 +3,13 @@
     <img src="docs/assets/banner-light.svg" alt="Rush Linux — adaptive power and performance for Arch" width="720">
 </picture></p>
 
-**Rush Linux is an experimental operating system based on Arch Linux.**
-Its goal is to keep your PC responsive when you’re using it and save power when it’s idle.
+## About Rush Linux
 
-When you’re on a call, you want smooth audio even if you’re exporting a video.
-Once you hang up, Rush aims to give the export more processing time automatically.
+Rush Linux is an experimental operating system based on Arch Linux. It aims to keep your PC responsive during busy moments and save power when it’s idle, without making you switch power profiles.
 
-**Is it ready for my everyday PC?** Not yet. Rush is in early beta. The preview below runs inside your current operating system. It won’t install or boot Rush.
+Imagine taking a video call while exporting a movie. Rush aims to keep the call smooth, then give the export more processing time once you hang up. Its power manager can already show the settings it would change and explain why.
+
+**Early beta.** Keep your everyday operating system. Today you can get a hardware report on Windows or preview a test plan on Linux. Neither option installs or boots Rush.
 
 <!-- RUSH_FRONTPAGE:START -->
 ## Check your PC without installing Rush
