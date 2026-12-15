@@ -1,72 +1,69 @@
-<p align="center">
-  <picture>
+<p align="center"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
     <img src="docs/assets/banner-light.svg" alt="Rush Linux — adaptive power and performance for Arch" width="720">
-  </picture>
-</p>
+</picture></p>
 
-<p align="center">
-  <a href="https://github.com/Nan0pk/Rush-linux/actions/workflows/ci.yml"><img src="https://github.com/Nan0pk/Rush-linux/actions/workflows/ci.yml/badge.svg?branch=main" alt="Repository checks"></a>
-  <a href="docs/livedev/downloads.md"><img src="https://img.shields.io/badge/stage-early_beta-b45309?style=flat-square" alt="Early beta"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache 2.0"></a>
-</p>
+**Rush Linux is an experimental operating system based on Arch Linux.**
+Its goal is to keep your PC responsive when you’re using it and save power when it’s idle.
 
-**Rush Linux** is an Arch-based operating system that adjusts power and performance
-to the work your computer is doing. You can inspect its decisions before allowing
-hardware changes. The project is in early beta.
+When you’re on a call, you want smooth audio even if you’re exporting a video.
+Once you hang up, Rush aims to give the export more processing time automatically.
+
+**Is it ready for my everyday PC?** Not yet. Rush is in early beta. The preview below runs inside your current operating system. It won’t install or boot Rush.
 
 <!-- RUSH_FRONTPAGE:START -->
-## Start with Rush LiveDev
+## Check your PC without installing Rush
 
-[**Windows**](#windows) · [**Linux**](#command-preview-linux) · [**Downloads**](docs/livedev/downloads.md) · [**Contribute**](CONTRIBUTING.md)
+[Windows](#windows) · [Linux](#command-preview-linux) · [What does the preview tell me?](#what-you-can-test)
 
-Both previews run without administrator access, a USB drive or a reboot.
-
-> **USB preparation is blocked for [testOS v0.7.0-beta.4](https://github.com/Nan0pk/Rush-linux/releases/tag/v0.7.0-beta.4).** The image lacks `testos-image-commit.txt` and `testos-version.txt`. Keep verification enabled. The source ZIP below is for the tools.
+Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access,
+a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.
 
 ### Windows
 
-1. [Download the source ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip) and choose **Extract All**.
-2. Open `tools/livedev-windows.cmd` and press **Enter** for the offline inventory. No Git or Python required.
-3. Open `%LOCALAPPDATA%\Rush\Reports` to review your JSON. For a test plan, run the launcher again and choose **6** with Git and Python 3.11+.
+1. [Download the ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip). Right-click it and select **Extract All**.
+2. In the extracted folder, open `tools` and double-click [`livedev-windows.cmd`](tools/livedev-windows.cmd).
+3. Press **Enter** for **Quick Windows inventory**. This works offline without Git or Python.
+
+You’ll see your processor, memory and Windows build number on screen. To find the saved copy,
+paste `%LOCALAPPDATA%\Rush\Reports` into File Explorer’s address bar. Open the newest `.json` file in Notepad.
+
+To preview the test plan, install Git and Python 3.11+, reopen the launcher and choose **6**. [Windows guide](docs/livedev/windows-validation.md)
 
 <a id="command-preview-linux"></a>
 ### Linux
 
-Requires Linux with Git and Python 3.11+.
+With Git and Python 3.11+, open a terminal in a folder that doesn’t already contain `Rush-linux`. Paste the whole block.
 
 ```sh
-git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git && cd Rush-linux && python3 tools/livedev-portable.py
+git clone --depth 1 https://github.com/Nan0pk/Rush-linux.git &&
+cd Rush-linux &&
+python3 tools/livedev-portable.py
 ```
 
-Start in a new directory. The inventory, baseline plan and pending hardware tests go to `~/Rush-Reports`. Nothing is uploaded.
+Look for `Local inventory and preview only` followed by a folder under `~/Rush-Reports`. Open `hardware-inventory.json` for your hardware details or `plan.json` for the proposed tests.
 
-[Recover results on another PC](docs/livedev/portable.md) · [Windows menu guide](docs/livedev/windows-validation.md) · [Advanced bootstrap](#command-livedev-posix) · [Review the script](tools/livedev-bootstrap.sh)
-
-## How Rush adapts
-
-A video call and a background build can compete for CPU time. The `optid` daemon classifies the workload and explains which settings it would change. In dry-run mode it logs that decision without applying it.
-
-![CPU pressure, power and thermal readings inform workload classification. Dry runs log proposals. Explicit apply mode checks limits before writing and records the outcome.](docs/assets/control-loop.svg)
+If you see `ambiguous`, Rush couldn’t tell which type of PC you have. You can still read the report.
+The remaining hardware tests describe what the project needs to measure. They aren’t failures on your PC.
 
 ## What you can test
 
-| Task | What to expect |
-| --- | --- |
-| Hardware inventory | Local report of the machine running the preview. |
-| Baseline planning | Lists proposed tests. No benchmark runs during preview. |
-| USB recovery | Checks returned files and exports a local ZIP. A saved intent digest adds an independent check. |
-| Hardware control | Experimental. Use a dedicated test machine for `--apply`. |
+The report tells you what hardware Rush detected. It can’t predict how fast your PC will feel. To explore how Rush makes decisions, read [how the power manager works](docs/adaptive-engine.md).
+On a Rush system the power manager (`optid`) starts in dry-run mode. It records what it would change
+and leaves the settings alone. [Performance and battery gains still need testing](docs/testing-and-benchmarks.md).
 
-### Performance and battery evidence
+> **Do not flash the [v0.7.0-beta.4 USB image](docs/livedev/downloads.md).** It’s missing two files needed to verify the download. The Windows ZIP above contains tools only.
 
-The project still needs verified mixed-load comparisons on two machines and battery measurements on a laptop. A successful build or VM boot does not establish a performance gain.
+<details>
+<summary>For developers and testers — build commands, USB testing and project status</summary>
 
-[Measurement method](docs/testing-and-benchmarks.md) · [Hardware support](docs/hardware-support.md) · [Roadmap](ROADMAP.md)
+[Review the Linux and macOS setup script](tools/livedev-bootstrap.sh) · [Current development priorities](docs/plans/current-work.md)
 
 ## Advanced commands
 
-Use a trusted checkout. Review scripts before running them with elevated privileges. The current USB boot backend is testOS.
+[Recover test results](docs/livedev/portable.md) · [Testing guide](docs/livedev/OPERATOR_RUNBOOK.md) · [Build instructions](docs/build-system.md) · [Roadmap](ROADMAP.md)
+
+The current USB boot backend is testOS. Its v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. Keep verification enabled. Review scripts before running them with elevated privileges.
 
 [Advanced LiveDev for Linux and macOS](#command-livedev-posix) · [Advanced LiveDev for Windows](#command-livedev-windows) · [Inspect the host benchmark](#command-host-benchmark) · [Start a clean development task](#command-start-development) · [Run every check relevant to a change](#command-verify-change) · [Build the LiveDev image](#command-build-livedev)
 
@@ -150,16 +147,8 @@ Generated from the version file, build profiles and package ledger.
 | Safety architecture | [Fail-passive design](docs/architecture/optid-d2-amendment.md) |
 | Canonical work state | [optid package ledger](docs/plans/optid-package-status.toml) |
 
+</details>
+
 <!-- RUSH_FRONTPAGE:END -->
 
-## Learn more and contribute
-
-| Goal | Start here |
-| --- | --- |
-| Understand how policies work | [Adaptive engine](docs/adaptive-engine.md) · [Architecture](docs/architecture.md) |
-| Test on hardware or in a VM | [Portable testing](docs/livedev/portable.md) · [Operator runbook](docs/livedev/OPERATOR_RUNBOOK.md) |
-| Build an image | [Build system](docs/build-system.md) · [Source and packaging](docs/how-rush-is-built.md) |
-| Choose a task | [Current work](docs/plans/current-work.md) · [Implementation status](docs/IMPLEMENTATION_STATUS.md) |
-| Help improve Rush | [Contributor guide](CONTRIBUTING.md) · [Report a bug](https://github.com/Nan0pk/Rush-linux/issues/new/choose) · [Ask a question](https://github.com/Nan0pk/Rush-linux/discussions) |
-
-[Documentation index](docs/SUMMARY.md) · [Security policy](SECURITY.md) · [Apache 2.0 license](LICENSE)
+[Getting started](docs/start.md) · [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/Nan0pk/Rush-linux/issues/new/choose) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)

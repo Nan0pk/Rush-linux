@@ -163,76 +163,66 @@ def render_section() -> str:
         raise FrontpageError("missing a required LiveDev entry point")
     preview = by_id["preview-linux"]
     lines = [
-        "## Start with Rush LiveDev",
+        "## Check your PC without installing Rush",
         "",
-        f"[**Windows**](#windows) · [**Linux**](#command-preview-linux) · "
-        f"[**Downloads**]({links['releases']}) · [**Contribute**]({links['contribute']})",
+        "[Windows](#windows) · [Linux](#command-preview-linux) · [What does the preview tell me?](#what-you-can-test)",
         "",
-        "Both previews run without administrator access, a USB drive or a reboot.",
-        "",
-        "> **USB preparation is blocked for [testOS v0.7.0-beta.4]"
-        "(https://github.com/Nan0pk/Rush-linux/releases/tag/v0.7.0-beta.4).** "
-        "The image lacks `testos-image-commit.txt` and `testos-version.txt`. "
-        "Keep verification enabled. The source ZIP below is for the tools.",
+        "Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access,",
+        "a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.",
         "",
         "### Windows",
         "",
-        "1. [Download the source ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip) "
-        "and choose **Extract All**.",
-        f"2. Open `{links['launcher']}` and press **Enter** for the offline inventory. "
-        "No Git or Python required.",
-        "3. Open `%LOCALAPPDATA%\\Rush\\Reports` to review your JSON. "
-        "For a test plan, run the launcher again and choose **6** with Git and Python 3.11+.",
+        "1. [Download the ZIP](https://github.com/Nan0pk/Rush-linux/archive/refs/heads/main.zip). "
+        "Right-click it and select **Extract All**.",
+        f"2. In the extracted folder, open `tools` and double-click [`livedev-windows.cmd`]({links['launcher']}).",
+        "3. Press **Enter** for **Quick Windows inventory**. This works offline without Git or Python.",
         "",
-        f'<a id="command-{preview["id"]}"></a>',
+        "You’ll see your processor, memory and Windows build number on screen. To find the saved copy,",
+        r"paste `%LOCALAPPDATA%\Rush\Reports` into File Explorer’s address bar. Open the newest "
+        "`.json` file in Notepad.",
+        "",
+        "To preview the test plan, install Git and Python 3.11+, reopen the launcher and choose **6**. "
+        f"[Windows guide]({links['windows']})",
+        "",
+        '<a id="command-preview-linux"></a>',
         "### Linux",
         "",
-        f"Requires {preview['platform']}.",
+        f"With {preview['platform'].removeprefix('Linux with ')}, open a terminal in a folder "
+        "that doesn’t already contain `Rush-linux`. Paste the whole block.",
         "",
-        "```sh",
+        f"```{preview['language']}",
         preview["command"],
         "```",
         "",
         preview["note"],
         "",
-        f"[Recover results on another PC]({links['portable']}) · "
-        f"[Windows menu guide]({links['windows']}) · "
-        "[Advanced bootstrap](#command-livedev-posix) · "
-        "[Review the script](tools/livedev-bootstrap.sh)",
-        "",
-        "## How Rush adapts",
-        "",
-        "A video call and a background build can compete for CPU time. "
-        "The `optid` daemon classifies the workload and explains which settings "
-        "it would change. In dry-run mode it logs that decision without applying it.",
-        "",
-        "![CPU pressure, power and thermal readings inform workload classification. "
-        "Dry runs log proposals. Explicit apply mode checks limits before writing and "
-        "records the outcome.](docs/assets/control-loop.svg)",
+        "If you see `ambiguous`, Rush couldn’t tell which type of PC you have. You can still read the report.",
+        "The remaining hardware tests describe what the project needs to measure. They aren’t failures on your PC.",
         "",
         "## What you can test",
         "",
-        "| Task | What to expect |",
-        "| --- | --- |",
-        "| Hardware inventory | Local report of the machine running the preview. |",
-        "| Baseline planning | Lists proposed tests. No benchmark runs during preview. |",
-        "| USB recovery | Checks returned files and exports a local ZIP. "
-        "A saved intent digest adds an independent check. |",
-        "| Hardware control | Experimental. Use a dedicated test machine for `--apply`. |",
+        "The report tells you what hardware Rush detected. It can’t predict how fast your PC will feel. "
+        "To explore how Rush makes decisions, "
+        "read [how the power manager works](docs/adaptive-engine.md).",
+        "On a Rush system the power manager (`optid`) starts in dry-run mode. It records what it would change",
+        "and leaves the settings alone. [Performance and battery gains still need testing](docs/testing-and-benchmarks.md).",
         "",
-        "### Performance and battery evidence",
+        f"> **Do not flash the [v0.7.0-beta.4 USB image]({links['releases']}).** "
+        "It’s missing two files needed to verify the download. The Windows ZIP above contains tools only.",
         "",
-        "The project still needs verified mixed-load comparisons on two machines "
-        "and battery measurements on a laptop. A successful build or VM boot "
-        "does not establish a performance gain.",
+        "<details>",
+        "<summary>For developers and testers — build commands, USB testing and project status</summary>",
         "",
-        "[Measurement method](docs/testing-and-benchmarks.md) · "
-        "[Hardware support](docs/hardware-support.md) · [Roadmap](ROADMAP.md)",
+        "[Review the Linux and macOS setup script](tools/livedev-bootstrap.sh) · "
+        "[Current development priorities](docs/plans/current-work.md)",
         "",
         "## Advanced commands",
         "",
-        "Use a trusted checkout. Review scripts before running them with elevated privileges. "
-        "The current USB boot backend is testOS.",
+        f"[Recover test results]({links['portable']}) · [Testing guide]({links['runbook']}) · "
+        f"[Build instructions]({links['build']}) · [Roadmap](ROADMAP.md)",
+        "",
+        "The current USB boot backend is testOS. Its v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. "
+        "Keep verification enabled. Review scripts before running them with elevated privileges.",
         "",
     ]
     advanced = [item for item in commands if item != preview]
@@ -253,6 +243,7 @@ def render_section() -> str:
         ])
     lines.append("")
     lines.extend(_status_lines())
+    lines.extend(["", "</details>"])
     return "\n".join(lines).rstrip() + "\n"
 
 
