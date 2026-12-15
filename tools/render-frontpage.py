@@ -185,20 +185,23 @@ def render_section() -> str:
         raise FrontpageError("missing a required LiveDev entry point")
     preview = by_id["preview-linux"]
     lines = [
-        "## Check your PC without installing Rush",
+        "## Choose your current operating system",
         "",
-        "[Windows](#windows) · [Linux](#command-preview-linux) · [What does the preview tell me?](#what-you-can-test)",
+        "| Your PC | What you’ll get | What you need |",
+        "| --- | --- | --- |",
+        "| [Windows](#windows) | A hardware summary on screen and a saved copy | Windows PowerShell |",
+        f"| [Linux](#command-preview-linux) | A hardware report and a list of proposed tests | {preview['platform'].removeprefix('Linux with ')} |",
         "",
-        "Rush LiveDev, the preview tool, lists your hardware and saves a report on your PC. It runs without administrator access, "
-        "a USB drive or a reboot. It won’t change power settings, run benchmarks or upload your report.",
+        "Both checks use the internet to download Rush LiveDev tools. The reports stay on your PC. "
+        "Neither check changes power settings, runs benchmarks or requires a USB drive, a reboot or administrator access.",
         "",
         "### Windows",
         "",
         "**You’ll get a list of your processor, memory, graphics, battery and Windows build.** "
         "This won’t install Rush, test Linux compatibility or make your PC faster.",
         "",
-        "Open **Start**, type **Windows PowerShell** and open it normally. "
-        "Copy the whole block below, paste it and press **Enter**.",
+        "Open **Windows PowerShell** from Start. Copy the whole block below, paste it and press **Enter**.",
+        "",
         "It downloads one script from GitHub, verifies it, "
         "runs the hardware check and removes the script. No ZIP, menu or administrator access.",
         "",
@@ -213,34 +216,44 @@ def render_section() -> str:
         '<a id="command-preview-linux"></a>',
         "### Linux",
         "",
-        f"With {preview['platform'].removeprefix('Linux with ')}, open a terminal in a folder "
-        "that doesn’t already contain `Rush-linux`. Paste the whole block.",
+        "Open a terminal and paste the block below. It downloads the project into a new `Rush-linux` folder, "
+        "reads your hardware and lists the tests Rush would run.",
         "",
         f"```{preview['language']}",
         preview["command"],
         "```",
         "",
         preview["note"],
-        "For advanced testing only, [review the Linux and macOS setup script](tools/livedev-bootstrap.sh).",
         "",
-        "If you see `ambiguous`, Rush couldn’t tell which type of PC you have. You can still read the report.",
-        "The remaining hardware tests describe what the project needs to measure. They aren’t failures on your PC.",
+        "**Already downloaded Rush?** Open a terminal in your trusted `Rush-linux` folder "
+        "and run `python3 tools/livedev-portable.py` again. Each run creates a separate report folder.",
         "",
         "## What you can test",
         "",
-        "The report tells you what hardware Rush detected. It can’t predict how fast your PC will feel. "
-        "To explore how Rush makes decisions, "
-        "read [how the power manager works](docs/adaptive-engine.md).",
-        "On a Rush system the power manager (`optid`) starts in dry-run mode. It records what it would change",
-        "and leaves the settings alone. [Performance and battery gains still need testing](docs/testing-and-benchmarks.md).",
+        "**Did the check work?** If you see the report and its file location, you’re finished. "
+        "You don’t need to submit anything. Review the file before sharing it.",
+        "",
+        "| If you see this on Linux | What it means |",
+        "| --- | --- |",
+        "| `ambiguous` | Rush couldn’t classify the PC. The inventory is still available. |",
+        "| `Unverified hardware gates` | These are tests the project still needs. Your PC hasn’t failed them. |",
+        "| `plan.json` | A proposed test list. No benchmarks have run. |",
+        "",
+        "**Will Rush improve speed or battery life?** The report can’t predict that. "
+        "[Performance and battery comparisons](docs/testing-and-benchmarks.md) are still in progress.",
+        "",
+        "**How does Rush decide what to change?** On a Rush system, the "
+        "[power manager](docs/adaptive-engine.md) starts in dry-run mode. "
+        "It records which settings it would change and why, while leaving them alone.",
         "",
         f"> **Do not flash the [v0.7.0-beta.4 USB image]({links['releases']}).** "
-        "It’s missing two files needed to verify the download. The Windows check does not use this image.",
+        "It’s missing two files needed to verify the download. Neither preview uses this image.",
         "",
         "<details>",
         "<summary>For developers and testers — build commands, USB testing and project status</summary>",
         "",
-        "[Current development priorities](docs/plans/current-work.md)",
+        "[Current development priorities](docs/plans/current-work.md) · [Roadmap](ROADMAP.md) · "
+        "[Hardware support](docs/hardware-support.md)",
         "",
         "## Advanced commands",
         "",
@@ -248,14 +261,14 @@ def render_section() -> str:
         "**Quick Windows inventory** or choose **6** for the test plan with Git and Python 3.11+.",
         "",
         f"[Recover test results]({links['portable']}) · [Testing guide]({links['runbook']}) · "
-        f"[Build instructions]({links['build']}) · [Roadmap](ROADMAP.md)",
+        f"[Build instructions]({links['build']})",
         "",
         "The current USB boot backend is testOS. Its v0.7.0-beta.4 release lacks `testos-image-commit.txt` and `testos-version.txt`. "
         "Keep verification enabled. Review scripts before running them with elevated privileges.",
         "",
     ]
     advanced = [item for item in commands if item != preview]
-    lines.append(" · ".join(f"[{item['title']}](#command-{item['id']})" for item in advanced))
+    lines.extend(f"- [{item['title']}](#command-{item['id']})" for item in advanced)
     for item in advanced:
         lines.extend([
             "",

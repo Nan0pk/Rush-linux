@@ -789,15 +789,15 @@ def test_readme_shows_livedev_before_testos():
         f"LiveDev section (pos {livedev_pos}) must appear before testOS (pos {testos_pos})"
 
 
-def test_readem_shows_one_command_within_first_60_lines():
-    """Spec: Within the first 60 lines, before testOS, add a prominent LiveDev section."""
+def test_readme_leads_with_both_preview_commands_before_usb_setup():
+    """The first screenful of instructions should lead to the two non-admin previews."""
     readme = (_ROOT / "README.md").read_text()
-    lines = readme.splitlines()
-    # Find the first line that mentions livedev-bootstrap
-    for i, line in enumerate(lines[:60], start=1):
-        if "livedev-bootstrap.sh" in line:
-            return
-    assert False, "livedev-bootstrap.sh must appear within first 60 lines of README"
+    first = "\n".join(readme.splitlines()[:60])
+    assert "livedev-windows.ps1" in first and "-Mode Quick" in first
+    assert "python3 tools/livedev-portable.py" in first
+    preview, advanced = readme.split("## Advanced commands")
+    assert "livedev-bootstrap.sh" not in preview
+    assert "[review the script](tools/livedev-bootstrap.sh)" in advanced
 
 
 def test_readme_has_linux_and_windows_commands():
