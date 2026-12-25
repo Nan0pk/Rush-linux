@@ -540,7 +540,7 @@ is unlocked, no implementation is claimed, and no release evidence is added.
 - Papadopoulos et al., IEEE Transactions on Software Engineering, 2021,
   **Methodological Principles for Reproducible Performance Evaluation in Cloud
   Computing**:
-  <https://research.vu.nl/en/publications/methodological-principles-for-reproducible-performance-evaluation/>
+  <https://research.vu.nl/ws/files/239053978/Methodological_Principles_for_Reproducible_Performance_Evaluation_in_Cloud_Computing.pdf>
 - ASME, **Verification, Validation and Uncertainty Quantification**:
   <https://www.asme.org/codes-standards/publications-information/verification-validation-uncertainty>
 - NASA, **Credibility Assessment Scale**:

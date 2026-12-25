@@ -64,7 +64,9 @@ did not change, no documentation rewrite is required.
 `.github/workflows/**`) that land without a docs update. On pull requests,
 add the `docs-not-needed` label to bypass the gate when the change is
 purely infrastructural (dependabot bumps, CI workflow refactors, etc.)
-and the documented truth did not change.
+and the documented truth did not change. Dependabot applies the label to its
+own GitHub Actions bumps through `.github/dependabot.yml`; cargo bumps do not
+touch user-facing paths and do not need it.
 
 On push-to-main events (post-merge), there is no PR label context, so
 the CI workflow sets `RUSH_DOCS_NOT_NEEDED=true` automatically. This is
