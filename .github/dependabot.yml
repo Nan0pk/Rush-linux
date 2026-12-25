@@ -9,3 +9,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Action bumps change dependency references only, so they carry the label that
+    # docs/contributing/keeping-docs-synced.md prescribes for them. It affects only
+    # the docs-impact check; every other gate and independent review still applies.
+    labels:
+      - "dependencies"
+      - "github_actions"
+      - "docs-not-needed"
